@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- MustacheOS palette (see DESIGN-PORT.md) -->
+    <color name="mo_bg">#000000</color>
+    <color name="mo_surface">#141414</color>
+    <color name="mo_surface_2">#1F1F1F</color>
+    <color name="mo_outline">#2A2A2A</color>
+    <color name="mo_play">#3BD36E</color>
+    <color name="mo_on_play">#000000</color>
+    <color name="mo_warn">#F5B335</color>
+    <color name="mo_danger">#FF5C5C</color>
+    <color name="mo_text">#F2F2F2</color>
+    <color name="mo_text_2">#9A9A9A</color>
+    <color name="mo_text_dim">#5C5C5C</color>
+    <color name="mo_text_mono">#8A8A8A</color>
+</resources>

@@ -1,0 +1,55 @@
+package com.uskali.spotkiosk
+
+import android.content.Context
+
+class Prefs(ctx: Context) {
+    enum class Mode { PASSTHROUGH, SHELL }
+
+    private val sp = ctx.getSharedPreferences("kiosk", Context.MODE_PRIVATE)
+
+    var mode: Mode
+        get() = Mode.valueOf(sp.getString("mode", Mode.SHELL.name)!!)
+        set(v) = sp.edit().putString("mode", v.name).apply()
+
+    /** Package the kiosk is locked to. Default Spotify. Changing it forces a full policy re-apply. */
+    var targetPackage: String
+        get() = sp.getString("target", Kiosk.SPOTIFY)!!
+        set(v) { sp.edit().putString("target", v).remove("policy_stamp").commit() }
+
+    var setupMode: Boolean
+        get() = sp.getBoolean("setup", false)
+        set(v) { sp.edit().putBoolean("setup", v).commit() }
+
+    /** elapsedRealtime() deadline of setup mode. */
+    var setupUntil: Long
+        get() = sp.getLong("setup_until", 0L)
+        set(v) { sp.edit().putLong("setup_until", v).commit() }
+
+    /** elapsedRealtime() deadline of the current Settings maintenance window; 0 = closed. */
+    var maintenanceUntil: Long
+        get() = sp.getLong("maint_until", 0L)
+        set(v) { sp.edit().putLong("maint_until", v).commit() }
+
+    /** "versionCode|target|setup" of the last full applyPolicy(); null forces a re-apply. */
+    var policyStamp: String?
+        get() = sp.getString("policy_stamp", null)
+        set(v) = sp.edit().putString("policy_stamp", v).apply()
+
+    // PIN state, owned by PinStore.
+    var pinHash: String?
+        get() = sp.getString("pin_hash", null)
+        set(v) { sp.edit().putString("pin_hash", v).remove("pin").commit() }
+
+    var pinSalt: String?
+        get() = sp.getString("pin_salt", null)
+        set(v) { sp.edit().putString("pin_salt", v).commit() }
+
+    var fails: Int
+        get() = sp.getInt("pin_fails", 0)
+        set(v) { sp.edit().putInt("pin_fails", v).commit() }
+
+    /** elapsedRealtime() until which PIN entry is refused. */
+    var lockUntil: Long
+        get() = sp.getLong("pin_lock_until", 0L)
+        set(v) { sp.edit().putLong("pin_lock_until", v).commit() }
+}

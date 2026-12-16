@@ -1,0 +1,58 @@
+# Mustache OS
+
+A kiosk launcher that turns a cheap Android music player into a kid-proof Spotify player. No root, no custom ROM. I built it for my kid's HiFi Walker G7; it's a home screen with one big Spotify button, plus optional tiles for [Twirl](https://github.com/euskali/FM1-TWIRL) and Yoto when those apps are installed.
+
+**Tested on:** HiFi Walker G7 (Android 9 / API 28). **Should work on:** any Android 9+ phone or player, but only the G7 has been tried. The G7-specific bits are small: the nav-bar trick in `tools/provision.ps1` and the walkthrough in INSTALL.md.
+
+**Heads-up:** setup today needs a Windows PC, a USB cable and a factory-reset device with no Google account, because Mustache OS makes itself the *device owner*. An easier installer is on the way.
+
+## How it works
+
+| Layer | Mechanism |
+|---|---|
+| Only Spotify can run | `setLockTaskPackages([self, spotify, settings])` + `startLockTask()` — Home/Recents gone, status bar inert |
+| Home button → us | `addPersistentPreferredActivity(HOME)` |
+| No new apps | `DISALLOW_INSTALL_APPS`, `DISALLOW_INSTALL_UNKNOWN_SOURCES`, Play Store hidden |
+| Vendor bloat gone | `setApplicationHidden()` on everything not allow-listed (reversible) |
+| Maintenance | tap the top-right corner 5x fast, or long-press the status line; you set a 6-digit PIN on first entry |
+
+Two modes, toggled from Maintenance:
+
+- **Shell** (default) — black screen, clock, one green tile, Wi-Fi button. Spotify opens on tap.
+- **Passthrough** — the launcher is invisible; it immediately re-opens Spotify whenever it appears. Pure appliance.
+
+## Build / emulator / provision
+
+The full day-of checklist for the real device is in **[INSTALL.md](INSTALL.md)**. Quick reference:
+
+| Script | What it does |
+|---|---|
+| `.\tools\build.ps1 [gradle args]` | Build with Android Studio's bundled JDK; args go to gradlew verbatim (default `assembleDebug`) |
+| `.\tools\provision.ps1` | Install + make device owner + HOME on the connected G7 (`-DryRunHide`, `-Emulator`, `-Unprovision`, `-Serial`, `-Apk`) |
+| `.\tools\update.ps1` | Build with a rising versionCode and install over the existing app (`-Release`, `-NoBuild`, `-Serial`) |
+| `.\tools\run-all.ps1` | Emulator one-shot: SDK, AVD, boot, build, provision (`-WipeEmulator`, `-NoPause`) |
+| `.\tools\watch.cmd` | Watches `tools\.trigger` for `build`, `diag` or `wipe` |
+| `.\tools\diag.cmd` | Dumps device state to `tools\diag.log` |
+
+Emulator: `.\tools\run-all.ps1` (or `emulator-setup.ps1` + `emulator-run.ps1` + `provision.ps1 -Emulator`). Spotify does not install on the x86 emulator; use Maintenance > Choose locked app > Musicolet to test. After the signing-key change the AVD must be wiped once (`-WipeEmulator`).
+
+Real G7: follow INSTALL.md. Short version: set up without any account, enable USB debugging, `.\tools\provision.ps1 -DryRunHide`, then `.\tools\provision.ps1`, then finish setup on the device.
+
+## Signing key
+
+This repo ships no signing key. Make your own once, before you provision a device, and back it up: a device owner can only be updated by an APK signed with the same key, and losing it means a factory reset to ever update the device.
+
+```powershell
+keytool -genkeypair -keystore keystore\mustacheos.jks -alias mustacheos -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then put the passwords in `%USERPROFILE%\.gradle\gradle.properties` (not in the project):
+
+```
+MOS_STORE_PASSWORD=...
+MOS_KEY_PASSWORD=...
+```
+
+Without a key the build falls back to Android's throwaway debug key and warns you.
+
+Un-provision: Maintenance > *Remove device owner*, or factory reset.

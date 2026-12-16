@@ -1,0 +1,336 @@
+package com.uskali.spotkiosk
+
+import android.Manifest
+import android.app.ActivityOptions
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.SystemClock
+import android.os.UserManager
+import android.provider.Settings
+import android.util.Log
+import android.view.accessibility.AccessibilityManager
+import android.view.inputmethod.InputMethodManager
+import java.util.concurrent.Executors
+
+/**
+ * All device-owner policy in one place. Every call is safe to repeat.
+ * If we are NOT device owner (e.g. first run on an emulator before
+ * `dpm set-device-owner`), everything degrades to a plain launcher so the
+ * UI can still be exercised.
+ */
+object Kiosk {
+    const val SPOTIFY = "com.spotify.music"
+    const val PLAY_STORE = "com.android.vending"
+    /** Twirl for MustacheOS: the FM-1's songs (github.com/euskali/FM1-TWIRL, android/). Allowed beside the target. */
+    const val TWIRL = "com.uskali.twirl"
+    /** Yoto: the Yoto app (stories, music, cards library). Allowed beside the target, like Twirl. */
+    const val YOTO = "com.yotoplay.yoto"
+    private const val GMS = "com.google.android.gms"
+    private const val GSF = "com.google.android.gsf"
+    private const val SETTINGS = "com.android.settings"
+    private const val SETUP_MS = 30 * 60 * 1000L
+
+    /** Slow package-manager loops (hide / unhide) and boot work run here, off the main thread. */
+    val executor = Executors.newSingleThreadExecutor()
+
+    /** The single app the device is locked to. Spotify by default; changeable from Maintenance. */
+    fun target(ctx: Context): String = Prefs(ctx).targetPackage
+
+    /** Packages that may run while we're in lock-task mode. Settings is NOT here: it is
+     *  allow-listed only for the moment the kiosk itself opens it (see setSettingsAllowed),
+     *  otherwise the gear on the SystemUI volume popup is a way out into Settings. */
+    fun allowedPackages(ctx: Context) = arrayOf(ctx.packageName, target(ctx), TWIRL, YOTO)
+
+    private fun lockTaskPackages(ctx: Context, settings: Boolean): Array<String> {
+        var list = allowedPackages(ctx).toList()
+        if (settings) list = list + SETTINGS
+        if (Prefs(ctx).setupMode) list = list + SETTINGS + PLAY_STORE + GMS
+        return list.distinct().toTypedArray()
+    }
+
+    /** Temporarily let com.android.settings run inside lock task (Wi-Fi / Bluetooth buttons).
+     *  KioskActivity.onResume turns it back off, which also finishes any Settings task. */
+    fun setSettingsAllowed(ctx: Context, on: Boolean) {
+        if (!isOwner(ctx)) return
+        runCatching { dpm(ctx).setLockTaskPackages(AdminReceiver.component(ctx), lockTaskPackages(ctx, on)) }
+            .onFailure { Log.w(AdminReceiver.TAG, "settings allow=$on: ${it.message}") }
+    }
+
+    fun dpm(ctx: Context): DevicePolicyManager =
+        ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+
+    fun isOwner(ctx: Context): Boolean = dpm(ctx).isDeviceOwnerApp(ctx.packageName)
+
+    fun isSpotifyInstalled(ctx: Context): Boolean = try {
+        ctx.packageManager.getPackageInfo(target(ctx), 0); true
+    } catch (e: PackageManager.NameNotFoundException) { false }
+
+    /** Setup mode is on and hasn't hit its 30-minute deadline. Expiry re-locks the device. */
+    fun setupActive(ctx: Context): Boolean {
+        val p = Prefs(ctx)
+        if (!p.setupMode) return false
+        if (SystemClock.elapsedRealtime() < p.setupUntil) return true
+        Log.i(AdminReceiver.TAG, "Setup mode expired")
+        setSetupMode(ctx, false)
+        return false
+    }
+
+    fun setupRemainingMs(ctx: Context): Long =
+        if (setupActive(ctx)) Prefs(ctx).setupUntil - SystemClock.elapsedRealtime() else 0L
+
+    private val ALWAYS_RESTRICTIONS = listOf(
+        UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES,
+        UserManager.DISALLOW_ADD_USER,
+        UserManager.DISALLOW_SAFE_BOOT,
+        UserManager.DISALLOW_FACTORY_RESET,
+        UserManager.DISALLOW_USB_FILE_TRANSFER,
+        UserManager.DISALLOW_CONFIG_CREDENTIALS,
+        UserManager.DISALLOW_APPS_CONTROL,
+        UserManager.DISALLOW_UNINSTALL_APPS,
+        UserManager.DISALLOW_SYSTEM_ERROR_DIALOGS
+    )
+
+    // Restrictions are sticky; make sure nothing (an older build, a test) left behind one
+    // that would break installs, SD-card use, or the Wi-Fi / Bluetooth / add-account paths.
+    private val CLEARED_RESTRICTIONS = listOf(
+        UserManager.DISALLOW_INSTALL_APPS,
+        UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA,
+        UserManager.DISALLOW_CONFIG_WIFI,
+        UserManager.DISALLOW_CONFIG_BLUETOOTH,
+        UserManager.DISALLOW_BLUETOOTH,
+        UserManager.DISALLOW_MODIFY_ACCOUNTS
+    )
+
+    /** Lifted while setup mode is on. */
+    private val INSTALL_RESTRICTIONS = listOf(
+        UserManager.DISALLOW_INSTALL_APPS,
+        UserManager.DISALLOW_UNINSTALL_APPS,
+        UserManager.DISALLOW_APPS_CONTROL,
+        UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES
+    )
+
+    private val TARGET_PERMISSIONS = listOf(
+        Manifest.permission.POST_NOTIFICATIONS,
+        Manifest.permission.BLUETOOTH_CONNECT,
+        // Spotify's Local Files (Settings > Show audio files from this device): Twirl's songs in Music/Twirl
+        Manifest.permission.READ_EXTERNAL_STORAGE,
+        "android.permission.READ_MEDIA_AUDIO"
+    )
+
+    fun applyPolicy(ctx: Context) {
+        if (!isOwner(ctx)) { Log.w(AdminReceiver.TAG, "Not device owner; policy skipped"); return }
+        val setup = setupActive(ctx)
+        if (setup) { Log.i(AdminReceiver.TAG, "Setup mode on; policy not re-applied"); return }
+        val prefs = Prefs(ctx)
+        val target = target(ctx)
+        // Policy is persistent; a full re-apply is only needed when its inputs change.
+        val stamp = "${BuildConfig.VERSION_CODE}|$target|$setup|twirl=${isTwirlInstalled(ctx)}|yoto=${isYotoInstalled(ctx)}"
+        if (prefs.policyStamp == stamp) return
+        val dpm = dpm(ctx)
+        val admin = AdminReceiver.component(ctx)
+
+        // 1. Only these packages can be in the foreground.
+        dpm.setLockTaskPackages(admin, lockTaskPackages(ctx, settings = false))
+
+        // 2. What the system UI still offers inside lock task. Notifications stay so Spotify's
+        //    media controls work. No Recents. No global-actions (power) menu: on the G7 it
+        //    carries a Screenshot entry; power-off is "hold power ~10 s" instead.
+        //    The keyguard is disabled outright.
+        //    FEATURE_HOME is mandatory: DPM throws IllegalArgumentException for
+        //    FEATURE_NOTIFICATIONS without it. Home is harmless here because the
+        //    persistent HOME is KioskActivity, so it is also the way back out of Settings.
+        dpm.setLockTaskFeatures(
+            admin,
+            DevicePolicyManager.LOCK_TASK_FEATURE_HOME or
+            DevicePolicyManager.LOCK_TASK_FEATURE_NOTIFICATIONS or
+            DevicePolicyManager.LOCK_TASK_FEATURE_SYSTEM_INFO
+        )
+        runCatching { dpm.setKeyguardDisabled(admin, true) }
+            .onFailure { Log.w(AdminReceiver.TAG, "keyguard: ${it.message}") }
+
+        // 3. Make us the one and only HOME; Home button always lands here.
+        val homeFilter = IntentFilter(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+            addCategory(Intent.CATEGORY_DEFAULT)
+        }
+        dpm.addPersistentPreferredActivity(admin, homeFilter, ComponentName(ctx, KioskActivity::class.java))
+
+        // 4. User restrictions. Nothing here blocks Spotify's own operation.
+        //    NOTE: DISALLOW_INSTALL_APPS is deliberately NOT set: it also blocks `adb install`,
+        //    i.e. updating this launcher, and Play auto-updates of Spotify. Lock task already
+        //    keeps Play Store off-screen, unknown sources stay blocked, and USB debugging is
+        //    switched off from Maintenance once the device is final.
+        //    DISALLOW_DEBUGGING_FEATURES is applied from AdminActivity on demand.
+        ALWAYS_RESTRICTIONS.forEach { dpm.addUserRestriction(admin, it) }
+        CLEARED_RESTRICTIONS.forEach { dpm.clearUserRestriction(admin, it) }
+
+        // 5. The target can't be force-stopped / cleared, and never stalls on a permission prompt.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            dpm.setUserControlDisabledPackages(admin, listOf(target))
+        dpm.setPermissionPolicy(admin, DevicePolicyManager.PERMISSION_POLICY_AUTO_GRANT)
+        TARGET_PERMISSIONS.forEach { perm ->
+            runCatching {
+                dpm.setPermissionGrantState(admin, target, perm, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+            }.onFailure { Log.w(AdminReceiver.TAG, "grant $perm: ${it.message}") }
+        }
+
+        // 6. Awake while charging (dock appliance); 5-minute screen timeout otherwise.
+        dpm.setGlobalSetting(admin, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, "7") // AC|USB|wireless
+        runCatching { dpm.setSystemSetting(admin, Settings.System.SCREEN_OFF_TIMEOUT, "300000") }
+            .onFailure { Log.w(AdminReceiver.TAG, "screen timeout: ${it.message}") }
+
+        // 7. Google Find My Device: location on, Play services allowed to use it, and the user
+        //    can't switch location off from the Settings pages the home screen exposes.
+        //    (Find My Device itself needs a Google account on the device.)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            runCatching { dpm.setLocationEnabled(admin, true) }
+                .onFailure { Log.w(AdminReceiver.TAG, "location: ${it.message}") }
+        listOf(
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION,
+            android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
+        ).forEach { perm ->
+            runCatching {
+                dpm.setPermissionGrantState(admin, GMS, perm, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+            }
+        }
+        dpm.addUserRestriction(admin, UserManager.DISALLOW_CONFIG_LOCATION)
+
+        // 7. Hide the vendor bloat so it can't be reached from Spotify's share sheet etc.
+        runCatching { dpm.setApplicationHidden(admin, target, false) }
+        runCatching { dpm.setApplicationHidden(admin, TWIRL, false) }
+        runCatching { dpm.setApplicationHidden(admin, YOTO, false) }
+        // Yoto never stalls on a prompt inside the kiosk (notifications; Bluetooth for a Yoto Player/Mini)
+        listOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.BLUETOOTH_CONNECT).forEach { perm ->
+            runCatching { dpm.setPermissionGrantState(admin, YOTO, perm, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED) }
+        }
+        runCatching {    // Twirl writes the songs to Music/Twirl on Android 9 (no prompt inside the kiosk)
+            dpm.setPermissionGrantState(admin, TWIRL, Manifest.permission.WRITE_EXTERNAL_STORAGE, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+        }
+        val app = ctx.applicationContext
+        executor.execute { hideEverythingExceptAllowed(app) }
+
+        prefs.policyStamp = stamp
+        Log.i(AdminReceiver.TAG, "Policy applied ($stamp)")
+    }
+
+    /**
+     * Hide every launchable app that isn't on the allow-list or needed by the system.
+     * Reversible via unhideAll(). Never hidden: launchers (HOME), enabled IMEs (or you can't
+     * type a Wi-Fi password), enabled accessibility services, active device admins, Play Store
+     * and GMS/GSF (updates, Integrity, billing), and anything under com.android.
+     */
+    private fun hideEverythingExceptAllowed(ctx: Context) {
+        val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx); val pm = ctx.packageManager
+        val imm = ctx.getSystemService(InputMethodManager::class.java)
+        val a11y = ctx.getSystemService(AccessibilityManager::class.java)
+        val homes = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+            .map { it.activityInfo.packageName }
+        val keep = allowedPackages(ctx).toSet() + PLAY_STORE + GMS + GSF + homes +
+            imm.enabledInputMethodList.map { it.packageName } +
+            a11y.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .map { it.resolveInfo.serviceInfo.packageName } +
+            dpm.activeAdmins.orEmpty().map { it.packageName }
+        runCatching { dpm.setApplicationHidden(admin, PLAY_STORE, false) } // undo older builds
+        pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .map { it.activityInfo.packageName }.toSet()
+            .filter { it !in keep && !it.startsWith("com.android") }
+            .forEach { pkg ->
+                runCatching { dpm.setApplicationHidden(admin, pkg, true) }
+                    .onFailure { Log.w(AdminReceiver.TAG, "hide $pkg: ${it.message}") }
+            }
+    }
+
+    fun unhideAll(ctx: Context) {
+        val app = ctx.applicationContext
+        executor.execute { unhideAllNow(app) }
+    }
+
+    private fun unhideAllNow(ctx: Context) {
+        val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
+        ctx.packageManager.getInstalledApplications(PackageManager.MATCH_UNINSTALLED_PACKAGES)
+            .forEach { runCatching { dpm.setApplicationHidden(admin, it.packageName, false) } }
+    }
+
+    /**
+     * Setup mode (30 min max): lifts install restrictions and un-hides Play Store so Spotify can
+     * be installed/updated and accounts added. Turning it off (or expiry) re-applies policy.
+     */
+    fun setSetupMode(ctx: Context, on: Boolean) {
+        val p = Prefs(ctx)
+        p.setupMode = on
+        p.setupUntil = if (on) SystemClock.elapsedRealtime() + SETUP_MS else 0L
+        p.policyStamp = null
+        if (!isOwner(ctx)) return
+        val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
+        if (on) {
+            INSTALL_RESTRICTIONS.forEach { dpm.clearUserRestriction(admin, it) }
+            runCatching { dpm.setApplicationHidden(admin, PLAY_STORE, false) }
+            dpm.setLockTaskPackages(admin, lockTaskPackages(ctx, settings = true))
+        } else {
+            applyPolicy(ctx)
+        }
+    }
+
+    fun setAdbLocked(ctx: Context, locked: Boolean) {
+        if (!isOwner(ctx)) return
+        val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
+        if (locked) dpm.addUserRestriction(admin, UserManager.DISALLOW_DEBUGGING_FEATURES)
+        else dpm.clearUserRestriction(admin, UserManager.DISALLOW_DEBUGGING_FEATURES)
+    }
+
+    /** Bring KioskActivity to the front, already in lock task unless setup mode is on. */
+    fun launchHome(ctx: Context) {
+        val intent = Intent(ctx, KioskActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching {
+            if (isOwner(ctx) && !setupActive(ctx))
+                ctx.startActivity(intent, ActivityOptions.makeBasic().setLockTaskEnabled(true).toBundle())
+            else ctx.startActivity(intent)
+        }.onFailure { Log.w(AdminReceiver.TAG, "launchHome: ${it.message}") }
+    }
+
+    /** Full teardown so the device can be re-provisioned or sold. */
+    fun relinquish(ctx: Context) {
+        if (!isOwner(ctx)) return
+        val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
+        (ALWAYS_RESTRICTIONS + CLEARED_RESTRICTIONS + INSTALL_RESTRICTIONS + UserManager.DISALLOW_DEBUGGING_FEATURES)
+            .distinct().forEach { dpm.clearUserRestriction(admin, it) }
+        dpm.setLockTaskFeatures(admin, 0)
+        dpm.setLockTaskPackages(admin, emptyArray())
+        dpm.setPermissionPolicy(admin, DevicePolicyManager.PERMISSION_POLICY_PROMPT)
+        runCatching { dpm.setKeyguardDisabled(admin, false) }
+        dpm.clearUserRestriction(admin, UserManager.DISALLOW_CONFIG_LOCATION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            dpm.setUserControlDisabledPackages(admin, emptyList())
+        dpm.setGlobalSetting(admin, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, "0")
+        dpm.clearPackagePersistentPreferredActivities(admin, ctx.packageName)
+        unhideAllNow(ctx)
+        Prefs(ctx).policyStamp = null
+        @Suppress("DEPRECATION")
+        dpm.clearDeviceOwnerApp(ctx.packageName)
+    }
+
+    fun isTwirlInstalled(ctx: Context): Boolean = try {
+        ctx.packageManager.getPackageInfo(TWIRL, 0); true
+    } catch (e: PackageManager.NameNotFoundException) { false }
+
+    fun twirlLaunchIntent(ctx: Context): Intent? =
+        ctx.packageManager.getLaunchIntentForPackage(TWIRL)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun isYotoInstalled(ctx: Context): Boolean = try {
+        ctx.packageManager.getPackageInfo(YOTO, 0); true
+    } catch (e: PackageManager.NameNotFoundException) { false }
+
+    fun yotoLaunchIntent(ctx: Context): Intent? =
+        ctx.packageManager.getLaunchIntentForPackage(YOTO)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+
+    fun spotifyLaunchIntent(ctx: Context): Intent? =
+        ctx.packageManager.getLaunchIntentForPackage(target(ctx))
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+}

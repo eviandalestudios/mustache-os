@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#111111">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Maintenance"
+            android:textColor="#FFFFFF"
+            android:textSize="22sp" />
+
+        <TextView
+            android:id="@+id/setup_warning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="SETUP MODE is on: installs and Play Store allowed. It turns itself off after 30 min."
+            android:textColor="#FFB300"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/info"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:fontFamily="monospace"
+            android:textColor="#9A9A9A"
+            android:textSize="12sp" />
+
+        <TextView style="@style/AdminSection" android:text="Setup" />
+        <Button android:id="@+id/btn_setup" style="@style/AdminButton" android:text="Toggle setup mode (allow installs / Play Store)" />
+        <Button android:id="@+id/btn_play" style="@style/AdminButton" android:text="Open Play Store" />
+        <Button android:id="@+id/btn_target" style="@style/AdminButton" android:text="Choose locked app (default Spotify)" />
+
+        <TextView style="@style/AdminSection" android:text="Behaviour" />
+        <Button android:id="@+id/btn_mode" style="@style/AdminButton" android:text="Toggle mode (shell / passthrough)" />
+        <Button android:id="@+id/btn_change_pin" style="@style/AdminButton" android:text="Change PIN" />
+
+        <TextView style="@style/AdminSection" android:text="System" />
+        <Button android:id="@+id/btn_settings" style="@style/AdminButton" android:text="Open system Settings" />
+        <Button android:id="@+id/btn_unlock" style="@style/AdminButton" android:text="Stop lock task (temporary)" />
+
+        <TextView style="@style/AdminSection" android:text="Danger" />
+        <Button android:id="@+id/btn_adb_lock" style="@style/AdminButton" android:text="Disable USB debugging" />
+        <Button android:id="@+id/btn_adb_unlock" style="@style/AdminButton" android:text="Allow USB debugging" />
+        <Button android:id="@+id/btn_relinquish" style="@style/AdminButton" android:text="Remove device owner" android:textColor="#FF6B6B" />
+    </LinearLayout>
+</ScrollView>

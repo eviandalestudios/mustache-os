@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Yoto tile glyph (original MustacheOS art, not Yoto's logo): an audio card with sound waves -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="26dp" android:height="26dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FF7A45"
+        android:pathData="M5,2h9a2,2 0 0 1 2,2v16a2,2 0 0 1 -2,2h-9a2,2 0 0 1 -2,-2v-16a2,2 0 0 1 2,-2z" />
+    <path android:fillColor="#000000"
+        android:pathData="M9.5,14m-2.5,0a2.5,2.5 0 1 1 5,0a2.5,2.5 0 1 1 -5,0" />
+    <path android:strokeColor="#FFC94A" android:strokeWidth="1.8" android:strokeLineCap="round"
+        android:pathData="M18.5,9a4.5,4.5 0 0 1 0,6" />
+    <path android:strokeColor="#FFC94A" android:strokeWidth="1.8" android:strokeLineCap="round"
+        android:pathData="M20.8,6.5a8,8 0 0 1 0,11" />
+</vector>

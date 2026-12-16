@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MustacheOS mark: headphones + mustache. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="26dp" android:height="26dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:pathData="M16 46 A34 34 0 0 1 84 46"
+        android:strokeColor="@color/mo_play" android:strokeWidth="7"
+        android:strokeLineCap="round" android:fillColor="#00000000" />
+    <path android:fillColor="@color/mo_play"
+        android:pathData="M14 38 h3 a5 5 0 0 1 5 5 v9 a5 5 0 0 1 -5 5 h-3 a5 5 0 0 1 -5 -5 v-9 a5 5 0 0 1 5 -5 z" />
+    <path android:fillColor="@color/mo_play"
+        android:pathData="M83 38 h3 a5 5 0 0 1 5 5 v9 a5 5 0 0 1 -5 5 h-3 a5 5 0 0 1 -5 -5 v-9 a5 5 0 0 1 5 -5 z" />
+    <path android:fillColor="@color/mo_text"
+        android:pathData="M50 55 a5 5 0 1 0 0.01 0 z" />
+    <path android:fillColor="@color/mo_text"
+        android:pathData="M50 73 C53 65 61 62 68 67 C73 71 78 68 80 63 C82 71 78 81 70 82 C62 83 56 79 50 77 Z M50 73 C47 65 39 62 32 67 C27 71 22 68 20 63 C18 71 22 81 30 82 C38 83 44 79 50 77 Z" />
+</vector>

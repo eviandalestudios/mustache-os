@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Twirl: eight songs in their pattern colours -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="26dp" android:height="26dp" android:viewportWidth="24" android:viewportHeight="25">
+    <path android:fillColor="#FF59C6" android:pathData="M2,1h9a1,1 0 0 1 1,1v3a1,1 0 0 1 -1,1h-9a1,1 0 0 1 -1,-1v-3a1,1 0 0 1 1,-1z" />
+    <path android:fillColor="#1059C6" android:pathData="M14,1h9a1,1 0 0 1 1,1v3a1,1 0 0 1 -1,1h-9a1,1 0 0 1 -1,-1v-3a1,1 0 0 1 1,-1z" />
+    <path android:fillColor="#29E7F7" android:pathData="M2,7h9a1,1 0 0 1 1,1v3a1,1 0 0 1 -1,1h-9a1,1 0 0 1 -1,-1v-3a1,1 0 0 1 1,-1z" />
+    <path android:fillColor="#BD1C6B" android:pathData="M14,7h9a1,1 0 0 1 1,1v3a1,1 0 0 1 -1,1h-9a1,1 0 0 1 -1,-1v-3a1,1 0 0 1 1,-1z" />
+    <path android:fillColor="#D6BAFF" android:pathData="M2,13h9a1,1 0 0 1 1,1v3a1,1 0 0 1 -1,1h-9a1,1 0 0 1 -1,-1v-3a1,1 0 0 1 1,-1z" />
+    <path android:fillColor="#00716B" android:pathData="M14,13h9a1,1 0 0 1 1,1v3a1,1 0 0 1 -1,1h-9a1,1 0 0 1 -1,-1v-3a1,1 0 0 1 1,-1z" />
+    <path android:fillColor="#4A9EFF" android:pathData="M2,19h9a1,1 0 0 1 1,1v3a1,1 0 0 1 -1,1h-9a1,1 0 0 1 -1,-1v-3a1,1 0 0 1 1,-1z" />
+    <path android:fillColor="#9418E7" android:pathData="M14,19h9a1,1 0 0 1 1,1v3a1,1 0 0 1 -1,1h-9a1,1 0 0 1 -1,-1v-3a1,1 0 0 1 1,-1z" />
+</vector>
