@@ -5,6 +5,7 @@
 # Needs your own signing key (see README "Signing key") with the passwords in
 # %USERPROFILE%\.gradle\gradle.properties. Writes:
 #   out\MustacheOS.apk          upload this to a GitHub release as "MustacheOS.apk"
+#   out\MustacheOS-Installer.zip  one-click Windows installer, upload to the same release
 #   out\provisioning.json       the QR code's content (no secrets in it)
 # The QR names the APK by the release "latest" URL and pins it by the signing certificate,
 # so the same QR keeps working for every future release signed with the same key.
@@ -53,10 +54,20 @@ $payload = [ordered]@{
     "android.app.extra.PROVISIONING_SKIP_ENCRYPTION"                   = $true
 }
 $json = $payload | ConvertTo-Json -Compress
+
+# One-click Windows installer (fallback for players whose setup screen can't scan a QR).
+$stage = "$out\installer"
+Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force "$stage\tools" | Out-Null
+Copy-Item "$root\installer\*" $stage
+Copy-Item "$root\tools\provision.ps1", "$root\tools\device.ps1", "$root\tools\sdk.ps1" "$stage\tools"
+Compress-Archive "$stage\*" "$out\MustacheOS-Installer.zip" -Force
+Remove-Item $stage -Recurse -Force
 [IO.File]::WriteAllText("$out\provisioning.json", $json)
 
 Write-Host ""
 Write-Host "Version code: $VersionCode"
 Write-Host "APK:          $out\MustacheOS.apk  (upload to a GitHub release as MustacheOS.apk)"
+Write-Host "Installer:    $out\MustacheOS-Installer.zip  (upload to the same release)"
 Write-Host "QR payload:   $out\provisioning.json"
 Write-Host $json

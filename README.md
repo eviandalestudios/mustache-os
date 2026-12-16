@@ -4,7 +4,7 @@ A kiosk launcher that turns a cheap Android music player into a kid-proof Spotif
 
 **Tested on:** HiFi Walker G7 (Android 9 / API 28). **Should work on:** any Android 9+ phone or player, but only the G7 has been tried. The G7-specific bits are small: the nav-bar trick in `tools/provision.ps1` and the walkthrough in INSTALL.md.
 
-**Heads-up:** setup today needs a Windows PC, a USB cable and a factory-reset device with no Google account, because Mustache OS makes itself the *device owner*. An easier installer is on the way.
+**Setup:** Mustache OS makes itself the *device owner*, so it installs on a factory-reset player with no Google account. Two easy ways: scan a QR code during setup (no PC), or the one-click Windows installer.
 
 ## How it works
 
@@ -39,6 +39,10 @@ Emulator: `.\tools\run-all.ps1` (or `emulator-setup.ps1` + `emulator-run.ps1` + 
 
 Real G7: follow INSTALL.md. Short version: set up without any account, enable USB debugging, `.\tools\provision.ps1 -DryRunHide`, then `.\tools\provision.ps1`, then finish setup on the device.
 
+## One-click PC setup (Windows)
+
+Download `MustacheOS-Installer.zip` from the latest release, unzip it, plug the player in and double-click **Install Mustache OS.cmd**. It fetches Google's adb tools and the latest Mustache OS, then walks you through the rest. The player must be factory reset with no Google account and have USB debugging on (the G7 has it on from the factory).
+
 ## QR-code setup (no PC, in testing)
 
 1. Factory reset the player. On the very first welcome screen, **tap the same spot 6 times**.
@@ -46,9 +50,9 @@ Real G7: follow INSTALL.md. Short version: set up without any account, enable US
 3. Scan the Mustache OS QR code. The player downloads Mustache OS and finishes setup as a locked player.
 4. Tap the top-right corner 5 times fast to set your grown-ups PIN, then follow INSTALL.md section 5 to sign in to Spotify.
 
-Not every player's setup screen supports the 6-tap QR mode. If nothing happens, use the PC setup below. QR setup skips two PC-only tweaks: turning system animations off and pushing the nav bar off-screen.
+Not every player's setup screen supports the 6-tap QR mode. If nothing happens, use the one-click PC setup above. QR setup skips two PC-only tweaks: turning system animations off and pushing the nav bar off-screen.
 
-Maintainers: `.\tools\release.ps1` builds the release APK and prints the QR payload. Upload `out\MustacheOS.apk` to a GitHub release; the QR always points at the latest release.
+Maintainers: `.\tools\release.ps1` builds the release APK and prints the QR payload. Upload `out\MustacheOS.apk` and `out\MustacheOS-Installer.zip` to a GitHub release; the QR always points at the latest release.
 
 ## Signing key
 
