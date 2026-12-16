@@ -52,12 +52,12 @@ Success looks like: `Model: G7 / Android: 9 / API: 28` with a yellow API-28 note
 ## 5. First run on the device
 
 1. Enter Maintenance: **tap the top-right corner 5 times fast**, or **long-press the status line**. Set the 6-digit PIN and write it down.
-2. Turn on **Setup mode** (auto-expires after 30 minutes).
+2. Turn on **Install or update apps** (auto-expires after 30 minutes).
 3. Open **Settings** from Maintenance and add a Google account. **It must be an adult account** (your own, or one made just for this player). A Family Link–supervised child account cannot be added: Family Link needs to become profile owner, MustacheOS is already device owner, and the sign-in loops forever on "Setting up supervision". If you got stuck in that loop: Home, then Settings > Accounts > remove the half-added account, and Settings > Security > Device admin apps > untick Family Link if present.
 4. **Replace the preloaded Spotify** (Play Store won't update it). On the PC download the newest non-beta Spotify APK from https://www.apkmirror.com/apk/spotify-ltd/spotify/ (the *universal* nodpi APK is fine; must be a plain APK, not a bundle) into `Downloads\` with a name starting `spotify`, then double-click `tools\spotify-update.cmd`. It installs over the preload (falls back to uninstall + install on a signature mismatch) and prints `versionName=9.x`.
 5. Open Spotify from the tile and sign in with the listener's **Spotify** account (independent of the Google account).
 6. In Spotify's settings, for a low-end board: Data Saver on, Canvas off, Crossfade 0, Autoplay off, streaming quality Normal, friend activity off.
-7. Back in Maintenance, turn **Setup mode OFF**.
+7. Back in Maintenance, turn **"Install or update apps" OFF**.
 
 ### 5b. Yoto (optional second app)
 
@@ -65,8 +65,8 @@ MustacheOS shows a **Yoto** tile next to **My songs** whenever `com.yotoplay.yot
 
 1. The Play Store won't install it: Yoto 3.33+ needs Android 10. **Yoto 3.32** (minSdk 26) works on the G7 and is installed (2026-12-13).
 2. Download a 3.32 `.xapk` into `Downloads\` with `yoto` in the name. Use the one whose `manifest.json` lists `config.arm64_v8a` (`com.yotoplay.yoto_3.32.xapk`, ~32 MB); the ~35 MB APKPure copy is 32-bit only.
-3. Maintenance: **Allow USB debugging** and **Setup mode** on. Double-click `tools\yoto-update.cmd`. It unzips the XAPK, installs base + arm64 + density/language splits with `adb install-multiple`, prints `versionName=3.32` and opens Yoto.
-4. Sign in to Yoto, then turn **Setup mode OFF**. Play won't update it; it stays on 3.32 until Yoto's servers stop accepting that version.
+3. Maintenance: **Allow PC connection** ON and **Install or update apps** ON. Double-click `tools\yoto-update.cmd`. It unzips the XAPK, installs base + arm64 + density/language splits with `adb install-multiple`, prints `versionName=3.32` and opens Yoto.
+4. Sign in to Yoto, then turn **"Install or update apps" OFF**. Play won't update it; it stays on 3.32 until Yoto's servers stop accepting that version.
 
 ## 6. Lockdown checks
 
@@ -100,11 +100,11 @@ Do this **before** step 9. Usually hold **Power + Volume Up** from fully off. Wr
 
 ## 9. Disable USB debugging
 
-On the G7: Maintenance > **Disable USB debugging**. Confirm. (adb stops working until you re-enable it from Maintenance.)
+On the G7: Maintenance > **Allow PC connection** (turn it OFF). Confirm. (adb stops working until you re-enable it from Maintenance.)
 
 ## 10. Day-2 updates
 
-1. On the G7: Maintenance > **Allow USB debugging**.
+1. On the G7: Maintenance > **Allow PC connection** (turn it ON).
 2. On the PC: `.\tools\update.ps1`.
 3. Disable USB debugging again (step 9).
 
@@ -112,7 +112,7 @@ On the G7: Maintenance > **Disable USB debugging**. Confirm. (adb stops working 
 
 - **Forgot the PIN, adb still enabled:** `& $adb shell pm clear com.uskali.spotkiosk` resets the PIN; device owner survives.
 - **Forgot the PIN, adb disabled:** recovery mode (step 8) and factory reset. FRP will ask for the Google account that was on the device. Then start again from step 2.
-- **Un-provision on purpose:** Maintenance > **Remove device owner**.
+- **Un-provision on purpose:** Maintenance > **Uninstall Mustache OS**.
 - **Nav bar back:** `& $adb shell wm overscan reset`.
 - **"Signature mismatch" / `INSTALL_FAILED_UPDATE_INCOMPATIBLE`** on MustacheOS: wrong keystore. A device-owner app cannot be uninstalled, so the fix on the G7 is a factory reset.
 - **`INSTALL_FAILED_VERSION_DOWNGRADE`:** use `.\tools\update.ps1`, which always stamps a higher versionCode.
@@ -134,5 +134,5 @@ On the G7: Maintenance > **Disable USB debugging**. Confirm. (adb stops working 
 ## 14. Emulator notes
 
 - The AVD must be **wiped once** after the signing-key change: `.\tools\run-all.ps1 -WipeEmulator`.
-- Spotify cannot install on the x86 emulator. Use Maintenance > **Choose locked app** > **Musicolet**.
+- Spotify cannot install on the x86 emulator. Use Maintenance > **Main app** > **Musicolet**.
 - `.\tools\provision.ps1 -Emulator` targets a running emulator.

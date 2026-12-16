@@ -223,6 +223,25 @@
         android:fontVariationSettings="'wght' 400"
         android:text="…" />
 
+    <!-- First run only (no PIN yet): tells the grown-up where Maintenance is. -->
+    <TextView
+        android:id="@+id/setup_hint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_card"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="5dp"
+        android:paddingBottom="5dp"
+        android:text="Grown-ups: tap this corner 5 times to set up  ↗"
+        android:textColor="@color/mo_warn"
+        android:textSize="9sp"
+        android:fontFamily="@font/atkinson_bold"
+        android:visibility="gone" />
+
     <!-- Invisible hot corner: 5 taps within 2 s opens the maintenance PIN. -->
     <View
         android:id="@+id/hot_corner"

@@ -1,6 +1,7 @@
 # Builds a signed release APK for QR-code setup and prints the QR payload.
 #
 # Usage: .\tools\release.ps1 [-VersionCode N]
+# The version people see (e.g. 0.2.0) comes from the VERSION file; bump it before a release.
 #
 # Needs your own signing key (see README "Signing key") with the passwords in
 # %USERPROFILE%\.gradle\gradle.properties. Writes:
@@ -66,7 +67,8 @@ Remove-Item $stage -Recurse -Force
 [IO.File]::WriteAllText("$out\provisioning.json", $json)
 
 Write-Host ""
-Write-Host "Version code: $VersionCode"
+$versionName = (Get-Content (Join-Path $root "VERSION") -ErrorAction SilentlyContinue | Select-Object -First 1)
+Write-Host "Version:      $versionName (code $VersionCode)  -> tag the GitHub release v$versionName"
 Write-Host "APK:          $out\MustacheOS.apk  (upload to a GitHub release as MustacheOS.apk)"
 Write-Host "Installer:    $out\MustacheOS-Installer.zip  (upload to the same release)"
 Write-Host "QR payload:   $out\provisioning.json"

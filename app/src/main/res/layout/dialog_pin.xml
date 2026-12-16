@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Grown-ups PIN: 6 dots and a keypad (480x800 design, px/1.5 = dp). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/bg_dialog"
+    android:paddingStart="13dp"
+    android:paddingEnd="13dp"
+    android:paddingTop="19dp"
+    android:paddingBottom="13dp">
+
+    <ImageView
+        android:layout_width="19dp"
+        android:layout_height="19dp"
+        android:layout_gravity="center_horizontal"
+        android:src="@drawable/ic_lock"
+        android:importantForAccessibility="no" />
+    <TextView
+        android:id="@+id/pin_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="4dp"
+        android:textColor="@color/mo_text"
+        android:textSize="13sp"
+        android:fontFamily="@font/unbounded"
+        android:fontVariationSettings="'wght' 700" />
+    <TextView
+        android:id="@+id/pin_message"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="3dp"
+        android:gravity="center"
+        android:textColor="@color/mo_text_2"
+        android:textSize="10sp"
+        android:fontFamily="@font/atkinson_regular" />
+
+    <LinearLayout
+        android:id="@+id/pin_dots"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="13dp"
+        android:layout_marginBottom="6dp"
+        android:orientation="horizontal">
+            <View android:id="@+id/dot_0" android:layout_width="11dp" android:layout_height="11dp" android:layout_marginStart="5dp" android:layout_marginEnd="5dp" android:background="@drawable/pin_dot_off" />
+            <View android:id="@+id/dot_1" android:layout_width="11dp" android:layout_height="11dp" android:layout_marginStart="5dp" android:layout_marginEnd="5dp" android:background="@drawable/pin_dot_off" />
+            <View android:id="@+id/dot_2" android:layout_width="11dp" android:layout_height="11dp" android:layout_marginStart="5dp" android:layout_marginEnd="5dp" android:background="@drawable/pin_dot_off" />
+            <View android:id="@+id/dot_3" android:layout_width="11dp" android:layout_height="11dp" android:layout_marginStart="5dp" android:layout_marginEnd="5dp" android:background="@drawable/pin_dot_off" />
+            <View android:id="@+id/dot_4" android:layout_width="11dp" android:layout_height="11dp" android:layout_marginStart="5dp" android:layout_marginEnd="5dp" android:background="@drawable/pin_dot_off" />
+            <View android:id="@+id/dot_5" android:layout_width="11dp" android:layout_height="11dp" android:layout_marginStart="5dp" android:layout_marginEnd="5dp" android:background="@drawable/pin_dot_off" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:orientation="horizontal">
+            <Button android:id="@+id/key_1" style="@style/PinKey" android:text="1" />
+            <Button android:id="@+id/key_2" style="@style/PinKey" android:text="2" />
+            <Button android:id="@+id/key_3" style="@style/PinKey" android:text="3" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:orientation="horizontal">
+            <Button android:id="@+id/key_4" style="@style/PinKey" android:text="4" />
+            <Button android:id="@+id/key_5" style="@style/PinKey" android:text="5" />
+            <Button android:id="@+id/key_6" style="@style/PinKey" android:text="6" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:orientation="horizontal">
+            <Button android:id="@+id/key_7" style="@style/PinKey" android:text="7" />
+            <Button android:id="@+id/key_8" style="@style/PinKey" android:text="8" />
+            <Button android:id="@+id/key_9" style="@style/PinKey" android:text="9" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:orientation="horizontal">
+            <Button android:id="@+id/key_cancel" style="@style/PinKey" android:background="@drawable/bg_key_quiet"
+                android:text="Cancel" android:textSize="11sp" android:textColor="@color/mo_text_2" android:fontFamily="@font/atkinson_bold" />
+            <Button android:id="@+id/key_0" style="@style/PinKey" android:text="0" />
+            <ImageButton android:id="@+id/key_back" style="@style/PinKey" android:background="@drawable/bg_key_quiet"
+                android:src="@drawable/ic_backspace" android:contentDescription="Delete last digit" />
+        </LinearLayout>
+</LinearLayout>

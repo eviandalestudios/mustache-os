@@ -14,7 +14,9 @@ android {
         minSdk = 28          // HiFi Walker G7 actually ships Android 9 (API 28)
         targetSdk = 36
         versionCode = appVersionCode
-        versionName = "0.1.$appVersionCode"
+        // The human version comes from the VERSION file (e.g. 0.2.0); release.ps1 bumps versionCode.
+        versionName = rootProject.file("VERSION").takeIf { it.exists() }?.readText()?.trim()?.ifEmpty { null }
+            ?: "0.1.$appVersionCode"
     }
     // One stable key for debug AND release: a device owner can only be updated by an APK
     // signed with the same key, so per-machine debug keys would brick updates.

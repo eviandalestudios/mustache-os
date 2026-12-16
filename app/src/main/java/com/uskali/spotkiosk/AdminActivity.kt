@@ -4,7 +4,6 @@ import android.app.ActivityManager
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -17,6 +16,7 @@ class AdminActivity : AppCompatActivity() {
     private lateinit var info: TextView
     private lateinit var setupWarning: TextView
     private lateinit var deviceNotes: TextView
+    private lateinit var statusSummary: TextView
     private val pins = PinDialogs(this)
     private var dialog: AlertDialog? = null
 
@@ -27,72 +27,83 @@ class AdminActivity : AppCompatActivity() {
         info = findViewById(R.id.info)
         setupWarning = findViewById(R.id.setup_warning)
         deviceNotes = findViewById(R.id.device_notes)
+        statusSummary = findViewById(R.id.status_summary)
 
-        // Setup
-        findViewById<Button>(R.id.btn_setup).setOnClickListener {
+        findViewById<View>(R.id.btn_done).setOnClickListener { finish() }
+
+        // Apps
+        row(R.id.row_setup) {
             val on = !Kiosk.setupActive(this)
             Kiosk.setSetupMode(this, on) // before stopLockTask so the lock-task safety net stays quiet
             if (on) {
                 runCatching { stopLockTask() }
-                toast("Setup mode ON for 30 min: Play Store + installs allowed. Turn off when done.", long = true)
+                toast("Installing is on for 30 minutes. Turn it off when you're done.", long = true)
             } else {
                 runCatching { startLockTask() }
-                toast("Locked down again")
+                toast("Locked again")
             }
             refresh()
         }
-        findViewById<Button>(R.id.btn_play).setOnClickListener {
+        row(R.id.row_play) {
             val i = packageManager.getLaunchIntentForPackage(Kiosk.PLAY_STORE)
-            if (i == null || !Kiosk.setupActive(this)) toast("Turn on setup mode first")
+            if (i == null || !Kiosk.setupActive(this)) toast("Turn on \"Install or update apps\" first")
             else startActivity(i)
         }
-        findViewById<Button>(R.id.btn_target).setOnClickListener { chooseTarget() }
+        row(R.id.row_target) { chooseTarget() }
 
-        // Behaviour
-        findViewById<Button>(R.id.btn_mode).setOnClickListener {
+        // Home screen
+        row(R.id.row_mode) {
             prefs.mode = if (prefs.mode == Prefs.Mode.SHELL) Prefs.Mode.PASSTHROUGH else Prefs.Mode.SHELL
             refresh()
         }
-        findViewById<Button>(R.id.btn_change_pin).setOnClickListener {
-            pins.unlock("Current PIN") { pins.setNew { toast("PIN changed") } }
-        }
+        row(R.id.row_pin) { pins.unlock("Current PIN") { pins.setNew { toast("PIN changed") } } }
 
-        // System
-        findViewById<Button>(R.id.btn_settings).setOnClickListener {
+        // Phone settings
+        row(R.id.row_settings) {
             // Maintenance window: lock task off so Settings can hand off to GMS (add Google
             // account), captive portal, etc. Home/Back to the launcher or the timeout re-locks.
             SettingsAccess.openSettings(this, SettingsTarget.ROOT, unlock = true)
         }
-        findViewById<Button>(R.id.btn_unlock).setOnClickListener {
+        row(R.id.row_unlock) {
             // Temporarily drop out of lock task (until next KioskActivity resume or timeout).
             SettingsAccess.beginWindow(this)
             runCatching { stopLockTask() }
-            toast("Lock task stopped until Home is pressed (10 min max)", long = true)
+            toast("Unlocked for up to 10 minutes. Press Home to lock again.", long = true)
         }
-
-        // Danger
-        findViewById<Button>(R.id.btn_adb_lock).setOnClickListener {
-            confirm(
-                "Disable USB debugging?",
-                "Once disabled, a forgotten PIN can only be recovered by a factory reset from recovery mode.",
-                "Disable"
+        row(R.id.row_adb) {
+            if (Kiosk.isAdbLocked(this)) {
+                Kiosk.setAdbLocked(this, false)
+                toast("PC connection allowed")
+                refresh()
+            } else confirm(
+                "Turn off PC connection?",
+                "USB debugging will be blocked. That's safer, but if you forget the PIN, the only way back in is a factory reset.",
+                "Turn off"
             ) {
                 Kiosk.setAdbLocked(this, true)
-                toast("USB debugging disabled by policy")
+                toast("PC connection turned off")
+                refresh()
             }
         }
-        findViewById<Button>(R.id.btn_adb_unlock).setOnClickListener {
-            Kiosk.setAdbLocked(this, false)
-            toast("USB debugging allowed again")
-        }
-        findViewById<Button>(R.id.btn_relinquish).setOnClickListener {
+
+        // Remove
+        row(R.id.row_relinquish) {
             confirm(
-                "Remove device owner?",
-                "Un-hides all apps and clears every policy. You will need a factory reset or adb to re-provision.",
-                "Remove"
+                "Uninstall Mustache OS?",
+                "This unlocks the player, shows every hidden app and removes all restrictions. To lock it again you'll need to set it up from scratch.",
+                "Uninstall"
             ) { Kiosk.relinquish(this); refresh() }
         }
+
+        // Troubleshooting
+        row(R.id.row_details) {
+            info.visibility = if (info.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            refresh()
+        }
     }
+
+    private fun row(id: Int, onClick: () -> Unit) =
+        findViewById<View>(id).setOnClickListener { onClick() }
 
     override fun onResume() {
         super.onResume()
@@ -116,24 +127,62 @@ class AdminActivity : AppCompatActivity() {
 
     private fun refresh() {
         val setupMs = Kiosk.setupRemainingMs(this)
+        val setupMin = (setupMs + 59_999) / 60_000
+        val owner = Kiosk.isOwner(this)
         val am = getSystemService(ActivityManager::class.java)
+        val target = prefs.targetPackage
+        val targetName = appLabel(target)
+        val targetOk = runCatching { packageManager.getPackageInfo(target, 0) }.isSuccess
+
+        statusSummary.text = buildString {
+            append(when {
+                !owner -> "Not locked: Mustache OS isn't set up as the device owner."
+                setupMs > 0 -> "Installing is on ($setupMin min left)."
+                SettingsAccess.isWindowOpen(this@AdminActivity) -> "Unlocked for now. Press Home to lock again."
+                else -> "Locked. Kids can only use the apps on the home screen."
+            })
+            append("\n")
+            append(if (targetOk) "$targetName is ready." else "$targetName isn't installed yet.")
+        }
+
+        text(R.id.val_setup, if (setupMs > 0) "ON · $setupMin MIN" else "OFF", if (setupMs > 0) R.color.mo_warn else R.color.mo_text_2)
+        text(R.id.val_target, targetName, R.color.mo_text_2)
+        text(R.id.val_mode,
+            if (prefs.mode == Prefs.Mode.SHELL) "HOME SCREEN" else "OPEN APP",
+            R.color.mo_play)
+        val adbLocked = Kiosk.isAdbLocked(this)
+        text(R.id.val_adb, if (adbLocked) "OFF" else "ON", R.color.mo_text_2)
+        text(R.id.val_details, if (info.visibility == View.VISIBLE) "HIDE" else "SHOW", R.color.mo_text_2)
+
         info.text = """
-            device owner: ${Kiosk.isOwner(this)}
-            target: ${prefs.targetPackage} (${if (Kiosk.isSpotifyInstalled(this)) "installed" else "MISSING"})
+            device owner: $owner
+            target: $target (${if (targetOk) "installed" else "MISSING"})
             mode: ${prefs.mode}
-            setup mode: ${if (setupMs > 0) "ON (${(setupMs + 59_999) / 60_000} min left)" else "off"}
+            setup mode: ${if (setupMs > 0) "ON ($setupMin min left)" else "off"}
             lock task: ${am.lockTaskModeState}  (0=none 1=locked 2=pinned)
-            version: ${BuildConfig.VERSION_NAME}
+            usb debugging blocked: $adbLocked
+            version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})
+            android: ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})
+            device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}
         """.trimIndent()
+        findViewById<TextView>(R.id.footer).text =
+            "mustache os ${BuildConfig.VERSION_NAME} · ${android.os.Build.MODEL.lowercase()} · android ${android.os.Build.VERSION.RELEASE}"
         setupWarning.visibility = if (setupMs > 0) View.VISIBLE else View.GONE
         showDeviceNotes()
     }
+
+    private fun text(id: Int, value: String, color: Int) =
+        findViewById<TextView>(id).apply { text = value; setTextColor(getColor(color)) }
+
+    private fun appLabel(pkg: String): String = runCatching {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    }.getOrElse { if (pkg == Kiosk.SPOTIFY) "Spotify" else pkg }
 
     /** Only older or maker-modified players get notes; show them once as a popup, then inline. */
     private fun showDeviceNotes() {
         val notes = Kiosk.deviceNotes(this)
         deviceNotes.visibility = if (notes.isEmpty()) View.GONE else View.VISIBLE
-        deviceNotes.text = notes.joinToString("\n\n") { "About this player: $it" }
+        deviceNotes.text = "About this player\n\n" + notes.joinToString("\n\n")
         val key = notes.joinToString("|")
         if (notes.isNotEmpty() && prefs.deviceNotesSeen != key && dialog?.isShowing != true) {
             show(
@@ -157,7 +206,7 @@ class AdminActivity : AppCompatActivity() {
         val labels = apps.map { "${it.second}\n${it.first}" }.toTypedArray()
         show(
             AlertDialog.Builder(this)
-                .setTitle("Lock device to which app?")
+                .setTitle("Which app should the big button open?")
                 .setItems(labels) { _, i -> setTarget(apps[i].first) }
                 .setNeutralButton("Reset to Spotify") { _, _ -> setTarget(Kiosk.SPOTIFY) }
                 .setNegativeButton("Cancel", null)

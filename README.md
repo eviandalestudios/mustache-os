@@ -35,7 +35,7 @@ The full day-of checklist for the real device is in **[INSTALL.md](INSTALL.md)**
 | `.\tools\watch.cmd` | Watches `tools\.trigger` for `build`, `diag` or `wipe` |
 | `.\tools\diag.cmd` | Dumps device state to `tools\diag.log` |
 
-Emulator: `.\tools\run-all.ps1` (or `emulator-setup.ps1` + `emulator-run.ps1` + `provision.ps1 -Emulator`). Spotify does not install on the x86 emulator; use Maintenance > Choose locked app > Musicolet to test. After the signing-key change the AVD must be wiped once (`-WipeEmulator`).
+Emulator: `.\tools\run-all.ps1` (or `emulator-setup.ps1` + `emulator-run.ps1` + `provision.ps1 -Emulator`). Spotify does not install on the x86 emulator; use Maintenance > Main app > Musicolet to test. After the signing-key change the AVD must be wiped once (`-WipeEmulator`).
 
 Real G7: follow INSTALL.md. Short version: set up without any account, enable USB debugging, `.\tools\provision.ps1 -DryRunHide`, then `.\tools\provision.ps1`, then finish setup on the device.
 
@@ -80,4 +80,4 @@ MOS_KEY_PASSWORD=...
 
 Without a key the build falls back to Android's throwaway debug key and warns you.
 
-Un-provision: Maintenance > *Remove device owner*, or factory reset.
+Un-provision: Maintenance > *Uninstall Mustache OS*, or factory reset.

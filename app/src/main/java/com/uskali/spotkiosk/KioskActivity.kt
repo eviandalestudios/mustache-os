@@ -146,6 +146,8 @@ class KioskActivity : AppCompatActivity() {
             if (twirl) (6 * resources.displayMetrics.density).toInt() else 0
         yotoTile.requestLayout()
         findViewById<View>(R.id.row_apps).visibility = if (twirl || yoto) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.setup_hint).visibility =
+            if (PinStore.hasPin(this)) View.GONE else View.VISIBLE
         status.setTextColor(getColor(if (spotify) R.color.mo_text_mono else R.color.mo_warn))
         status.text = buildSpannedString {
             append(when {

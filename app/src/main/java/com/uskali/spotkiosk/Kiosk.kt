@@ -281,6 +281,9 @@ object Kiosk {
         }
     }
 
+    fun isAdbLocked(ctx: Context): Boolean =
+        ctx.getSystemService(UserManager::class.java).hasUserRestriction(UserManager.DISALLOW_DEBUGGING_FEATURES)
+
     fun setAdbLocked(ctx: Context, locked: Boolean) {
         if (!isOwner(ctx)) return
         val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
