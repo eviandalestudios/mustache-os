@@ -16,6 +16,7 @@ class AdminActivity : AppCompatActivity() {
     private lateinit var prefs: Prefs
     private lateinit var info: TextView
     private lateinit var setupWarning: TextView
+    private lateinit var deviceNotes: TextView
     private val pins = PinDialogs(this)
     private var dialog: AlertDialog? = null
 
@@ -25,6 +26,7 @@ class AdminActivity : AppCompatActivity() {
         setContentView(R.layout.activity_admin)
         info = findViewById(R.id.info)
         setupWarning = findViewById(R.id.setup_warning)
+        deviceNotes = findViewById(R.id.device_notes)
 
         // Setup
         findViewById<Button>(R.id.btn_setup).setOnClickListener {
@@ -124,6 +126,24 @@ class AdminActivity : AppCompatActivity() {
             version: ${BuildConfig.VERSION_NAME}
         """.trimIndent()
         setupWarning.visibility = if (setupMs > 0) View.VISIBLE else View.GONE
+        showDeviceNotes()
+    }
+
+    /** Only older or maker-modified players get notes; show them once as a popup, then inline. */
+    private fun showDeviceNotes() {
+        val notes = Kiosk.deviceNotes(this)
+        deviceNotes.visibility = if (notes.isEmpty()) View.GONE else View.VISIBLE
+        deviceNotes.text = notes.joinToString("\n\n") { "About this player: $it" }
+        val key = notes.joinToString("|")
+        if (notes.isNotEmpty() && prefs.deviceNotesSeen != key && dialog?.isShowing != true) {
+            show(
+                AlertDialog.Builder(this)
+                    .setTitle("About this player")
+                    .setMessage(notes.joinToString("\n\n"))
+                    .setPositiveButton("Got it") { _, _ -> prefs.deviceNotesSeen = key }
+                    .setCancelable(false)
+            )
+        }
     }
 
     private fun chooseTarget() {

@@ -39,6 +39,15 @@ Emulator: `.\tools\run-all.ps1` (or `emulator-setup.ps1` + `emulator-run.ps1` + 
 
 Real G7: follow INSTALL.md. Short version: set up without any account, enable USB debugging, `.\tools\provision.ps1 -DryRunHide`, then `.\tools\provision.ps1`, then finish setup on the device.
 
+## Older players and app versions
+
+Some apps need a newer Android than cheap players ship with. That's a limit of the player, not of Mustache OS:
+
+- **Yoto:** the current app needs Android 10. On an Android 9 player such as the G7, install **Yoto 3.32** or older from an APK site (see INSTALL.md, section 5b). The Play Store won't offer it.
+- **Spotify:** the current app supports Android 7 and newer, so the OS isn't the problem. But some players come with an old Spotify that the player's maker preinstalled, which can't sign in, and the Play Store won't update it. Install the latest Spotify APK over it (INSTALL.md, section 5, step 4).
+
+Mustache OS checks for both on the player. If it applies, the grown-ups Maintenance screen shows an "About this player" note once, and keeps it at the top of that screen afterwards. Newer players never see it.
+
 ## One-click PC setup (Windows)
 
 Download `MustacheOS-Installer.zip` from the latest release, unzip it, plug the player in and double-click **Install Mustache OS.cmd**. It fetches Google's adb tools and the latest Mustache OS, then walks you through the rest. The player must be factory reset with no Google account and have USB debugging on (the G7 has it on from the factory).

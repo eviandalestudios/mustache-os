@@ -35,6 +35,11 @@ class Prefs(ctx: Context) {
         get() = sp.getString("policy_stamp", null)
         set(v) = sp.edit().putString("policy_stamp", v).apply()
 
+    /** Device notes the parent already dismissed (their text joined); the popup shows again if they change. */
+    var deviceNotesSeen: String?
+        get() = sp.getString("device_notes_seen", null)
+        set(v) = sp.edit().putString("device_notes_seen", v).apply()
+
     // PIN state, owned by PinStore.
     var pinHash: String?
         get() = sp.getString("pin_hash", null)

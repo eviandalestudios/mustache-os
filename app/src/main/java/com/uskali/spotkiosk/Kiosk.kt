@@ -289,6 +289,36 @@ object Kiosk {
     }
 
     /** Bring KioskActivity to the front, already in lock task unless setup mode is on. */
+    /** Oldest Android the current Play Store Yoto supports (Yoto 3.33+ needs Android 10; 3.32 is the last for 9). */
+    const val YOTO_CURRENT_MIN_SDK = 29
+    const val YOTO_LAST_FOR_OLD = "3.32"
+
+    /**
+     * Parent-facing notes about this *player*, shown in Maintenance. Empty on newer players, so
+     * the warning only appears where it applies. These are limits of the device and its Android
+     * version, not of Mustache OS.
+     */
+    fun deviceNotes(ctx: Context): List<String> {
+        val notes = mutableListOf<String>()
+        if (android.os.Build.VERSION.SDK_INT < YOTO_CURRENT_MIN_SDK) {
+            notes += "This player runs Android ${android.os.Build.VERSION.RELEASE}. That's the player, not Mustache OS. " +
+                "The current Yoto app needs Android 10, so the Play Store won't install it here. " +
+                "Install Yoto $YOTO_LAST_FOR_OLD or older instead (the setup guide on GitHub shows how)."
+        }
+        val spotify = runCatching { ctx.packageManager.getApplicationInfo(SPOTIFY, 0) }.getOrNull()
+        if (spotify != null) {
+            val flags = spotify.flags
+            val preloaded = (flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 &&
+                (flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
+            if (preloaded) {
+                notes += "Spotify on this player was preinstalled by its maker, and that copy may be too old to sign in. " +
+                    "The Play Store often can't update a maker's copy. If sign-in fails, install the latest Spotify " +
+                    "over it (the setup guide on GitHub shows how). Current Spotify itself works on Android 7 and newer."
+            }
+        }
+        return notes
+    }
+
     fun userSetupComplete(ctx: Context): Boolean =
         android.provider.Settings.Secure.getInt(ctx.contentResolver, "user_setup_complete", 1) == 1
 
