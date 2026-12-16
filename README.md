@@ -30,6 +30,7 @@ The full day-of checklist for the real device is in **[INSTALL.md](INSTALL.md)**
 | `.\tools\build.ps1 [gradle args]` | Build with Android Studio's bundled JDK; args go to gradlew verbatim (default `assembleDebug`) |
 | `.\tools\provision.ps1` | Install + make device owner + HOME on the connected G7 (`-DryRunHide`, `-Emulator`, `-Unprovision`, `-Serial`, `-Apk`) |
 | `.\tools\update.ps1` | Build with a rising versionCode and install over the existing app (`-Release`, `-NoBuild`, `-Serial`) |
+| `.\tools\release.ps1` | Signed release APK + the QR-code payload for no-PC setup (see "QR-code setup") |
 | `.\tools\run-all.ps1` | Emulator one-shot: SDK, AVD, boot, build, provision (`-WipeEmulator`, `-NoPause`) |
 | `.\tools\watch.cmd` | Watches `tools\.trigger` for `build`, `diag` or `wipe` |
 | `.\tools\diag.cmd` | Dumps device state to `tools\diag.log` |
@@ -37,6 +38,17 @@ The full day-of checklist for the real device is in **[INSTALL.md](INSTALL.md)**
 Emulator: `.\tools\run-all.ps1` (or `emulator-setup.ps1` + `emulator-run.ps1` + `provision.ps1 -Emulator`). Spotify does not install on the x86 emulator; use Maintenance > Choose locked app > Musicolet to test. After the signing-key change the AVD must be wiped once (`-WipeEmulator`).
 
 Real G7: follow INSTALL.md. Short version: set up without any account, enable USB debugging, `.\tools\provision.ps1 -DryRunHide`, then `.\tools\provision.ps1`, then finish setup on the device.
+
+## QR-code setup (no PC, in testing)
+
+1. Factory reset the player. On the very first welcome screen, **tap the same spot 6 times**.
+2. Connect to Wi-Fi when asked. Android 9 downloads a QR reader first.
+3. Scan the Mustache OS QR code. The player downloads Mustache OS and finishes setup as a locked player.
+4. Tap the top-right corner 5 times fast to set your grown-ups PIN, then follow INSTALL.md section 5 to sign in to Spotify.
+
+Not every player's setup screen supports the 6-tap QR mode. If nothing happens, use the PC setup below. QR setup skips two PC-only tweaks: turning system animations off and pushing the nav bar off-screen.
+
+Maintainers: `.\tools\release.ps1` builds the release APK and prints the QR payload. Upload `out\MustacheOS.apk` to a GitHub release; the QR always points at the latest release.
 
 ## Signing key
 

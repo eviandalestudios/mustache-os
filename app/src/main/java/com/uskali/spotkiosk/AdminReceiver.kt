@@ -8,6 +8,7 @@ import android.util.Log
 
 /**
  * Target of:  adb shell dpm set-device-owner com.uskali.spotkiosk/.AdminReceiver
+ * and of QR-code setup (PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME).
  * Nothing clever lives here; Kiosk.applyPolicy() does the real work and is
  * re-run on every KioskActivity resume (cheap when nothing changed) so policy is idempotent.
  */
@@ -16,6 +17,13 @@ class AdminReceiver : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) {
         Log.i(TAG, "Device admin enabled")
         Kiosk.applyPolicy(context)
+    }
+
+    /** QR-code setup finished (the path Android 9 takes). Apply policy and come up as HOME. */
+    override fun onProfileProvisioningComplete(context: Context, intent: Intent) {
+        Log.i(TAG, "Provisioning complete")
+        Kiosk.applyPolicy(context)
+        Kiosk.launchHome(context)
     }
 
     override fun onLockTaskModeEntering(context: Context, intent: Intent, pkg: String) {
