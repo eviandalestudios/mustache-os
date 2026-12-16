@@ -41,8 +41,8 @@ $argLine = ($gradleArgs | ForEach-Object { '"' + $_ + '"' }) -join ' '
 $code = 0
 Push-Location "$PSScriptRoot\.."
 try {
-    Write-Host "Running: gradlew.bat $argLine"
-    & cmd.exe /d /c "gradlew.bat $argLine"
+    Write-Host "Running: .\gradlew.bat $argLine"
+    & cmd.exe /d /c ".\gradlew.bat $argLine"
     $code = $LASTEXITCODE
 } finally { Pop-Location }
 exit $code
