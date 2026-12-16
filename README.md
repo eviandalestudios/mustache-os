@@ -1,6 +1,6 @@
 # Mustache OS
 
-A kiosk launcher that turns a cheap Android music player into a kid-proof Spotify player. No root, no custom ROM. I built it for my kid's HiFi Walker G7; it's a home screen with one big Spotify button, plus optional tiles for [Twirl](https://github.com/euskali/FM1-TWIRL) and Yoto when those apps are installed.
+A kiosk launcher that turns a cheap Android music player into a kid-proof Spotify player. No root, no custom ROM. I built it for my kid's HiFi Walker G7; it's a home screen with one big Spotify button, plus optional tiles for [Twirl](https://github.com/eviandalestudios/FM1-TWIRL) and Yoto when those apps are installed.
 
 **Tested on:** HiFi Walker G7 (Android 9 / API 28). **Should work on:** any Android 9+ phone or player, but only the G7 has been tried. The G7-specific bits are small: the nav-bar trick in `tools/provision.ps1` and the walkthrough in INSTALL.md.
 

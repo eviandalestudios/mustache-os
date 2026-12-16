@@ -48,7 +48,7 @@ $checksum = [Convert]::ToBase64String($hash).TrimEnd('=').Replace('+', '-').Repl
 
 $payload = [ordered]@{
     "android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME"       = "com.uskali.spotkiosk/.AdminReceiver"
-    "android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION" = "https://github.com/euskali/mustache-os/releases/latest/download/MustacheOS.apk"
+    "android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION" = "https://github.com/eviandalestudios/mustache-os/releases/latest/download/MustacheOS.apk"
     "android.app.extra.PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM"   = $checksum
     "android.app.extra.PROVISIONING_LEAVE_ALL_SYSTEM_APPS_ENABLED"     = $true
     "android.app.extra.PROVISIONING_SKIP_ENCRYPTION"                   = $true

@@ -11,7 +11,7 @@ $home_  = "$env:LOCALAPPDATA\MustacheOS"
 $sdk    = "$home_\sdk"
 $apk    = "$home_\MustacheOS.apk"
 $ptUrl  = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip"
-$apkUrl = "https://github.com/euskali/mustache-os/releases/latest/download/MustacheOS.apk"
+$apkUrl = "https://github.com/eviandalestudios/mustache-os/releases/latest/download/MustacheOS.apk"
 
 function Say($m)  { Write-Host $m }
 function Head($m) { Write-Host ""; Write-Host "== $m" -ForegroundColor Cyan }

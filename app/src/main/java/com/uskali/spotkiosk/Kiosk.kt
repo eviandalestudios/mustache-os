@@ -26,7 +26,7 @@ import java.util.concurrent.Executors
 object Kiosk {
     const val SPOTIFY = "com.spotify.music"
     const val PLAY_STORE = "com.android.vending"
-    /** Twirl for MustacheOS: the FM-1's songs (github.com/euskali/FM1-TWIRL, android/). Allowed beside the target. */
+    /** Twirl for MustacheOS: the FM-1's songs (github.com/eviandalestudios/FM1-TWIRL, android/). Allowed beside the target. */
     const val TWIRL = "com.uskali.twirl"
     /** Yoto: the Yoto app (stories, music, cards library). Allowed beside the target, like Twirl. */
     const val YOTO = "com.yotoplay.yoto"
