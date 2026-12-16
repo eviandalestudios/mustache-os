@@ -124,6 +124,10 @@ object Kiosk {
 
     fun applyPolicy(ctx: Context) {
         if (!isOwner(ctx)) { Log.w(AdminReceiver.TAG, "Not device owner; policy skipped"); return }
+        // QR-code setup makes us device owner while the setup wizard is still running. Locking
+        // down now (persistent HOME, lock task, hiding) would cut the wizard short, so wait: when
+        // it finishes it sends HOME, which lands on KioskActivity, which calls us again.
+        if (!userSetupComplete(ctx)) { Log.i(AdminReceiver.TAG, "Setup wizard still running; policy deferred"); return }
         val setup = setupActive(ctx)
         if (setup) { Log.i(AdminReceiver.TAG, "Setup mode on; policy not re-applied"); return }
         val prefs = Prefs(ctx)
@@ -285,6 +289,9 @@ object Kiosk {
     }
 
     /** Bring KioskActivity to the front, already in lock task unless setup mode is on. */
+    fun userSetupComplete(ctx: Context): Boolean =
+        android.provider.Settings.Secure.getInt(ctx.contentResolver, "user_setup_complete", 1) == 1
+
     fun launchHome(ctx: Context) {
         val intent = Intent(ctx, KioskActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching {

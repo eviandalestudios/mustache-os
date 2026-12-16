@@ -19,11 +19,13 @@ class AdminReceiver : DeviceAdminReceiver() {
         Kiosk.applyPolicy(context)
     }
 
-    /** QR-code setup finished (the path Android 9 takes). Apply policy and come up as HOME. */
+    /**
+     * QR-code setup finished (the path Android 9 takes). The setup wizard is still on screen, so
+     * applyPolicy() defers itself until the wizard is done and KioskActivity comes up as HOME.
+     */
     override fun onProfileProvisioningComplete(context: Context, intent: Intent) {
         Log.i(TAG, "Provisioning complete")
         Kiosk.applyPolicy(context)
-        Kiosk.launchHome(context)
     }
 
     override fun onLockTaskModeEntering(context: Context, intent: Intent, pkg: String) {

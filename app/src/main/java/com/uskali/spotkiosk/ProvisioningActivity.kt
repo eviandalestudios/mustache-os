@@ -13,7 +13,8 @@ import android.util.Log
  *
  * Android 10+ asks the DPC two questions during that flow, through these two actions:
  *  - GET_PROVISIONING_MODE: "fully managed device or work profile?" We always answer fully managed.
- *  - ADMIN_POLICY_COMPLIANCE: "set yourself up now." We apply the kiosk policy and finish.
+ *  - ADMIN_POLICY_COMPLIANCE: "set yourself up now." applyPolicy() defers itself until the
+ *    wizard is done (see Kiosk.applyPolicy), so this just confirms.
  * Android 9 (the G7) skips both and calls AdminReceiver.onProfileProvisioningComplete instead.
  */
 class ProvisioningActivity : Activity() {

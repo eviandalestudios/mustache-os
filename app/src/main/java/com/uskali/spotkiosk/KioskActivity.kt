@@ -76,7 +76,9 @@ class KioskActivity : AppCompatActivity() {
         // First run (no policy stamp yet): the lock-task allow-list isn't set, so startLockTask()
         // would fall back to screen pinning (user-unpinnable). Apply policy first in that case;
         // afterwards lock first, since applyPolicy usually returns early on the stamp.
-        if (prefs.policyStamp == null) {
+        if (!Kiosk.userSetupComplete(this)) {
+            // QR-code setup: the setup wizard isn't done yet; locking now would trap it.
+        } else if (prefs.policyStamp == null) {
             Kiosk.applyPolicy(this)
             enterLockTask()
         } else {
