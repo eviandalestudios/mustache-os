@@ -70,6 +70,12 @@ class AdminActivity : AppCompatActivity() {
             runCatching { stopLockTask() }
             toast("Unlocked for up to 10 minutes. Press Home to lock again.", long = true)
         }
+        row(R.id.row_find) {
+            prefs.findMyPlayer = !prefs.findMyPlayer
+            Kiosk.applyLocation(this, prefs.findMyPlayer)
+            toast(if (prefs.findMyPlayer) "Location on. Sign in to Google for Find My Device." else "Location off to save battery")
+            refresh()
+        }
         row(R.id.row_adb) {
             if (Kiosk.isAdbLocked(this)) {
                 Kiosk.setAdbLocked(this, false)
@@ -150,6 +156,7 @@ class AdminActivity : AppCompatActivity() {
         text(R.id.val_mode,
             if (prefs.mode == Prefs.Mode.SHELL) "HOME SCREEN" else "OPEN APP",
             R.color.mo_play)
+        text(R.id.val_find, if (prefs.findMyPlayer) "ON" else "OFF", R.color.mo_text_2)
         val adbLocked = Kiosk.isAdbLocked(this)
         text(R.id.val_adb, if (adbLocked) "OFF" else "ON", R.color.mo_text_2)
         text(R.id.val_details, if (info.visibility == View.VISIBLE) "HIDE" else "SHOW", R.color.mo_text_2)

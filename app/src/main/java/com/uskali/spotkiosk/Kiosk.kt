@@ -133,7 +133,7 @@ object Kiosk {
         val prefs = Prefs(ctx)
         val target = target(ctx)
         // Policy is persistent; a full re-apply is only needed when its inputs change.
-        val stamp = "${BuildConfig.VERSION_CODE}|$target|$setup|twirl=${isTwirlInstalled(ctx)}|yoto=${isYotoInstalled(ctx)}"
+        val stamp = "${BuildConfig.VERSION_CODE}|$target|$setup|find=${prefs.findMyPlayer}|twirl=${isTwirlInstalled(ctx)}|yoto=${isYotoInstalled(ctx)}"
         if (prefs.policyStamp == stamp) return
         val dpm = dpm(ctx)
         val admin = AdminReceiver.component(ctx)
@@ -183,27 +183,21 @@ object Kiosk {
             }.onFailure { Log.w(AdminReceiver.TAG, "grant $perm: ${it.message}") }
         }
 
-        // 6. Awake while charging (dock appliance); 5-minute screen timeout otherwise.
+        // 6. Battery. The screen is the biggest drain on these players (the G7 has a 2000 mAh
+        //    battery; its maker quotes ~5 h screen-on), and music needs no screen. So: screen off
+        //    after 1 minute, auto-brightness where the player has a light sensor. Awake while
+        //    charging (dock appliance).
         dpm.setGlobalSetting(admin, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, "7") // AC|USB|wireless
-        runCatching { dpm.setSystemSetting(admin, Settings.System.SCREEN_OFF_TIMEOUT, "300000") }
+        runCatching { dpm.setSystemSetting(admin, Settings.System.SCREEN_OFF_TIMEOUT, "60000") }
             .onFailure { Log.w(AdminReceiver.TAG, "screen timeout: ${it.message}") }
+        if (ctx.packageManager.hasSystemFeature("android.hardware.sensor.light"))
+            runCatching { dpm.setSystemSetting(admin, Settings.System.SCREEN_BRIGHTNESS_MODE, "1") }
 
-        // 7. Google Find My Device: location on, Play services allowed to use it, and the user
-        //    can't switch location off from the Settings pages the home screen exposes.
-        //    (Find My Device itself needs a Google account on the device.)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
-            runCatching { dpm.setLocationEnabled(admin, true) }
-                .onFailure { Log.w(AdminReceiver.TAG, "location: ${it.message}") }
-        listOf(
-            android.Manifest.permission.ACCESS_FINE_LOCATION,
-            android.Manifest.permission.ACCESS_COARSE_LOCATION,
-            android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
-        ).forEach { perm ->
-            runCatching {
-                dpm.setPermissionGrantState(admin, GMS, perm, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
-            }
-        }
-        dpm.addUserRestriction(admin, UserManager.DISALLOW_CONFIG_LOCATION)
+        // 7. Location, for Google Find My Device. Off by default: GPS and Wi-Fi scans for it cost
+        //    battery, and a player that never leaves the house doesn't need it. Grown-ups can
+        //    turn it on in Maintenance ("Find my player"). Find My Device also needs a Google account.
+        applyLocation(ctx, prefs.findMyPlayer)
+
 
         // 7. Hide the vendor bloat so it can't be reached from Spotify's share sheet etc.
         runCatching { dpm.setApplicationHidden(admin, target, false) }
@@ -279,6 +273,30 @@ object Kiosk {
         } else {
             applyPolicy(ctx)
         }
+    }
+
+    /** Location on (with Play services allowed to use it, and locked on) or off, for Find My Device. */
+    fun applyLocation(ctx: Context, on: Boolean) {
+        if (!isOwner(ctx)) return
+        val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
+        dpm.clearUserRestriction(admin, UserManager.DISALLOW_CONFIG_LOCATION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching { dpm.setLocationEnabled(admin, on) }
+                .onFailure { Log.w(AdminReceiver.TAG, "location: ${it.message}") }
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching { dpm.setSecureSetting(admin, Settings.Secure.LOCATION_MODE,
+                if (on) Settings.Secure.LOCATION_MODE_HIGH_ACCURACY.toString() else Settings.Secure.LOCATION_MODE_OFF.toString()) }
+                .onFailure { Log.w(AdminReceiver.TAG, "location mode: ${it.message}") }
+        }
+        val grant = if (on) DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED else DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT
+        listOf(
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION,
+            android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
+        ).forEach { perm -> runCatching { dpm.setPermissionGrantState(admin, GMS, perm, grant) } }
+        // Locked either way so the Wi-Fi/Bluetooth pages the home screen opens can't change it.
+        dpm.addUserRestriction(admin, UserManager.DISALLOW_CONFIG_LOCATION)
     }
 
     fun isAdbLocked(ctx: Context): Boolean =

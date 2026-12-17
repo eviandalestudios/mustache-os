@@ -35,6 +35,11 @@ class Prefs(ctx: Context) {
         get() = sp.getString("policy_stamp", null)
         set(v) = sp.edit().putString("policy_stamp", v).apply()
 
+    /** Location on for Google Find My Device. Off by default to save battery. */
+    var findMyPlayer: Boolean
+        get() = sp.getBoolean("find_my_player", false)
+        set(v) { sp.edit().putBoolean("find_my_player", v).remove("policy_stamp").commit() }
+
     /** Device notes the parent already dismissed (their text joined); the popup shows again if they change. */
     var deviceNotesSeen: String?
         get() = sp.getString("device_notes_seen", null)

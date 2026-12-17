@@ -48,6 +48,16 @@ Some apps need a newer Android than cheap players ship with. That's a limit of t
 
 Mustache OS checks for both on the player. If it applies, the grown-ups Maintenance screen shows an "About this player" note once, and keeps it at the top of that screen afterwards. Newer players never see it.
 
+## Battery
+
+Cheap players have small batteries (the G7: 2000 mAh). Mustache OS keeps its own share near zero: no background service, no wake locks. What it does to stretch the battery:
+
+- Screen off after 1 minute (music keeps playing). Stays on while charging.
+- Auto-brightness on players that have a light sensor.
+- Location off unless you turn on **Find my player** in Maintenance (it's for Google Find My Device).
+
+What helps most beyond that is in Spotify: download playlists so they play offline, then streaming over Wi-Fi isn't needed. Wi-Fi streaming and screen-on time are what drain these players, and that limit is the hardware.
+
 ## One-click PC setup (Windows)
 
 Download `MustacheOS-Installer.zip` from the latest release, unzip it, plug the player in and double-click **Install Mustache OS.cmd**. It fetches Google's adb tools and the latest Mustache OS, then walks you through the rest. The player must be factory reset with no Google account and have USB debugging on (the G7 has it on from the factory).
