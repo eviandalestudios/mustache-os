@@ -19,47 +19,34 @@ enum class SettingsTarget(val action: String) {
 }
 
 /**
- * Two ways into system Settings:
+ * Grown-ups only (behind the PIN): a "maintenance window". stopLockTask(), then launch Settings in
+ * its own task, so Settings can hand off to GMS (add a Google account), captive portal, etc.
+ * The window closes (lock task is re-entered) as soon as KioskActivity resumes (Home/Back to the
+ * launcher), or when the timeout (handler + AlarmManager backup) brings KioskActivity forward.
  *
- *  unlock = false  Stay in lock task. com.android.settings is added to the lock-task allow-list
- *                  just for this trip (KioskActivity.onResume removes it again), so the
- *                  Wi-Fi / Bluetooth pages open fine, but anything Settings hands off to another
- *                  package (Google sign-in in GMS, captive-portal login, Play Store links) is
- *                  blocked. Safe for the un-gated home-screen buttons.
- *
- *  unlock = true   "Maintenance window": stopLockTask(), then launch Settings in its own task.
- *                  Needed for adding a Google account etc. The window closes (lock task is
- *                  re-entered) as soon as KioskActivity resumes (Home/Back to the launcher),
- *                  or when the timeout (handler + AlarmManager backup) brings KioskActivity forward.
- *                  Only offer this behind the PIN.
+ * The kids' Wi-Fi / Bluetooth buttons no longer come here: they open WifiActivity and
+ * BluetoothActivity. On some players Back from the system Wi-Fi page went up to the full
+ * Settings menu, and with Settings allowed in lock task that was a way out.
  */
 object SettingsAccess {
     private const val WINDOW_MS = 10 * 60 * 1000L
     private val handler = Handler(Looper.getMainLooper())
     private var timeout: Runnable? = null
 
-    fun openSettings(activity: Activity, which: SettingsTarget, unlock: Boolean) {
+    fun openSettings(activity: Activity, which: SettingsTarget) {
         val intent = Intent(which.action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val target = intent.resolveActivity(activity.packageManager)
-        if (target == null) {
+        if (intent.resolveActivity(activity.packageManager) == null) {
             Toast.makeText(activity, "Settings screen not available", Toast.LENGTH_SHORT).show(); return
         }
-        val owner = Kiosk.isOwner(activity)
-        if (unlock && owner) {
+        if (Kiosk.isOwner(activity)) {
             beginWindow(activity)
             runCatching { activity.stopLockTask() }
                 .onFailure { Log.w(AdminReceiver.TAG, "stopLockTask: ${it.message}") }
-        } else if (owner && isLocked(activity)) {
-            Kiosk.setSettingsAllowed(activity, true)
-        }
-        if (!unlock && owner && isLocked(activity) && !Kiosk.dpm(activity).isLockTaskPermitted(target.packageName)) {
-            // Vendor ROM routed this action outside com.android.settings; lock task would block it.
-            Toast.makeText(activity, "Use Maintenance to open this", Toast.LENGTH_LONG).show(); return
         }
         runCatching { activity.startActivity(intent) }.onFailure {
             Log.w(AdminReceiver.TAG, "open ${which.name}: ${it.message}")
             Toast.makeText(activity, "Could not open Settings", Toast.LENGTH_SHORT).show()
-            if (unlock) endWindow(activity) // KioskActivity.onResume will re-lock
+            endWindow(activity) // KioskActivity.onResume will re-lock
         }
     }
 

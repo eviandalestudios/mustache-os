@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mustache OS Wi-Fi / Bluetooth page (replaces the system Settings pages, which had a way out). -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/mo_bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="13dp"
+        android:paddingBottom="10dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <ImageView
+                android:layout_width="19dp"
+                android:layout_height="19dp"
+                android:src="@drawable/ic_mark"
+                android:importantForAccessibility="no" />
+            <TextView
+                android:id="@+id/connect_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="7dp"
+                android:textColor="@color/mo_text"
+                android:textSize="13sp"
+                android:fontFamily="@font/unbounded"
+                android:fontVariationSettings="'wght' 700" />
+            <Button
+                android:id="@+id/btn_done"
+                android:layout_width="wrap_content"
+                android:layout_height="24dp"
+                android:background="@drawable/bg_pill"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:text="Done"
+                android:textAllCaps="false"
+                android:textColor="@color/mo_text_2"
+                android:textSize="9sp"
+                android:fontFamily="@font/atkinson_bold"
+                android:stateListAnimator="@null" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/row_power" style="@style/AdminRow" android:layout_marginTop="10dp">
+            <TextView android:id="@+id/title_power" style="@style/AdminRowTitle"
+                android:layout_width="0dp" android:layout_weight="1" />
+            <TextView android:id="@+id/val_power" style="@style/AdminRowValue" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/connect_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_card"
+            android:padding="9dp"
+            android:lineSpacingExtra="3dp"
+            android:textColor="@color/mo_text"
+            android:textSize="11sp"
+            android:fontFamily="@font/atkinson_regular" />
+
+        <TextView android:id="@+id/section_list" style="@style/AdminSection" />
+        <LinearLayout
+            android:id="@+id/list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+        <TextView
+            android:id="@+id/list_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="@color/mo_text_2"
+            android:textSize="10sp"
+            android:fontFamily="@font/atkinson_regular"
+            android:visibility="gone" />
+
+        <LinearLayout android:id="@+id/row_scan" style="@style/AdminRow" android:background="@drawable/bg_outline_btn" android:layout_marginTop="10dp">
+            <TextView android:id="@+id/title_scan" style="@style/AdminRowTitle"
+                android:layout_width="0dp" android:layout_weight="1" android:textColor="@color/mo_text_2" />
+        </LinearLayout>
+
+        <TextView style="@style/AdminSection" android:text="Grown-ups" />
+        <LinearLayout android:id="@+id/row_more" style="@style/AdminRow">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView style="@style/AdminRowTitle" android:text="More options" />
+                <TextView android:id="@+id/hint_more" style="@style/AdminRowHint" />
+            </LinearLayout>
+            <ImageView android:layout_width="14dp" android:layout_height="14dp" android:src="@drawable/ic_lock"
+                android:importantForAccessibility="no" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

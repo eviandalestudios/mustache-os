@@ -18,7 +18,7 @@ A kiosk launcher that turns a cheap Android music player into a kid-proof Spotif
 
 Two modes, toggled from Maintenance:
 
-- **Shell** (default) — black screen, clock, one green tile, Wi-Fi button. Spotify opens on tap.
+- **Shell** (default) — black screen, clock, one green tile, Wi-Fi and Bluetooth buttons (Mustache OS's own simple pages; Android's full settings stay behind the PIN). Spotify opens on tap.
 - **Passthrough** — the launcher is invisible; it immediately re-opens Spotify whenever it appears. Pure appliance.
 
 ## Build / emulator / provision

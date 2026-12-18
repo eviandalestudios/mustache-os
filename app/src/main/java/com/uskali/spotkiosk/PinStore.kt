@@ -35,7 +35,17 @@ object PinStore {
         p.lockUntil = 0L
     }
 
-    /** Remaining lockout in ms (0 = may try). Clamped so a reboot can't extend it. */
+    /**
+     * After a reboot the old elapsedRealtime() deadline is meaningless (the clock restarts at 0),
+     * which could leave a parent locked out for as long as the player had been on. Restart the
+     * current lockout step from now instead: a reboot neither shortens nor stretches it.
+     */
+    fun onBoot(ctx: Context) {
+        val p = Prefs(ctx)
+        if (p.fails >= FREE_TRIES) p.lockUntil = SystemClock.elapsedRealtime() + lockMs(p.fails)
+    }
+
+    /** Remaining lockout in ms (0 = may try). Never more than the current step. */
     fun lockedForMs(ctx: Context): Long {
         val p = Prefs(ctx)
         if (p.fails < FREE_TRIES) return 0L

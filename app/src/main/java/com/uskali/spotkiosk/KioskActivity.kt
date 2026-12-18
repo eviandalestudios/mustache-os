@@ -52,12 +52,13 @@ class KioskActivity : AppCompatActivity() {
         // The FM-1 plugged in: open Twirl (its own "open for this USB device?" question may not get past lock task)
         androidx.core.content.ContextCompat.registerReceiver(this, usbAttached,
             IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED), androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
-        // Un-gated quick paths: stay inside lock task (Settings is allow-listed).
+        // Un-gated quick paths: our own pages, inside lock task. (Not the system Settings pages:
+        // on some players Back from those leads to the full Settings menu.)
         findViewById<View>(R.id.btn_wifi).setOnClickListener {
-            SettingsAccess.openSettings(this, SettingsTarget.WIFI, unlock = false)
+            startActivity(Intent(this, WifiActivity::class.java))
         }
         findViewById<View>(R.id.btn_bluetooth).setOnClickListener {
-            SettingsAccess.openSettings(this, SettingsTarget.BLUETOOTH, unlock = false)
+            startActivity(Intent(this, BluetoothActivity::class.java))
         }
 
         status.setOnLongClickListener { askPin(); true }
@@ -70,7 +71,8 @@ class KioskActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         // Landing back on the launcher closes any Settings maintenance window, and takes
-        // Settings off the lock-task allow-list again (also finishes a lingering Settings task).
+        // Settings off the lock-task allow-list again (after a Bluetooth pairing popup; this also
+        // finishes a lingering Settings task).
         SettingsAccess.endWindow(this)
         Kiosk.setSettingsAllowed(this, false)
         // First run (no policy stamp yet): the lock-task allow-list isn't set, so startLockTask()
@@ -89,6 +91,12 @@ class KioskActivity : AppCompatActivity() {
             launchSpotify()
         }
         render()
+        // No PIN yet (just set up): until there is one, anyone who finds the corner gets into
+        // Maintenance. Ask whoever just finished setup, i.e. the grown-up, to pick one now.
+        if (!PinStore.hasPin(this) && Kiosk.isOwner(this) && Kiosk.userSetupComplete(this) && !askedForPin) {
+            askedForPin = true
+            window.decorView.post { pins.setNew { render() } }
+        }
     }
 
     override fun onDestroy() {
@@ -217,5 +225,6 @@ class KioskActivity : AppCompatActivity() {
         private var lastBounce = 0L
         private val bounces = ArrayDeque<Long>()
         private var parked = false
+        private var askedForPin = false
     }
 }

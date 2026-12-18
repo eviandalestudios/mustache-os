@@ -79,9 +79,11 @@ From the locked, normal state:
 - [ ] Long-press power shows **nothing** (no menu at all; the G7's menu had a Screenshot entry).
 - [ ] Volume key popup appears, but its gear button does nothing.
 - [ ] Swiping near the bottom edge does not bring up the nav bar.
-- [ ] Home-screen Wi-Fi / Bluetooth buttons open their Settings pages; Home/Back returns to the kiosk.
+- [ ] Home-screen Wi-Fi / Bluetooth buttons open the Mustache OS Wi-Fi and Bluetooth pages; Back, Done and Home all return to the kiosk, never to the Android Settings menu.
+- [ ] Wi-Fi page lists nearby networks and joins one with a password.
 - [ ] Start a playlist, screen off, leave it **15 minutes**. Audio keeps playing.
-- [ ] Bluetooth headphones pair and audio survives screen-off. (If the Settings BT page is missing on this ROM, the vendor app `com.custom.bluetooth` is the fallback to allow-list.)
+- [ ] Bluetooth headphones pair from the Bluetooth page and audio survives screen-off.
+- [ ] "More options" on either page asks for the PIN before opening Android's own settings.
 - [ ] **Reboot**. It must come back straight into the locked kiosk.
 
 If anything fails, capture state with `.\tools\diag.cmd` (writes `tools\diag.log`).

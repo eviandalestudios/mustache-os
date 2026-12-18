@@ -197,6 +197,7 @@ object Kiosk {
         //    battery, and a player that never leaves the house doesn't need it. Grown-ups can
         //    turn it on in Maintenance ("Find my player"). Find My Device also needs a Google account.
         applyLocation(ctx, prefs.findMyPlayer)
+        grantSelf(ctx)
 
 
         // 7. Hide the vendor bloat so it can't be reached from Spotify's share sheet etc.
@@ -266,6 +267,7 @@ object Kiosk {
         p.policyStamp = null
         if (!isOwner(ctx)) return
         val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
+        scheduleSetupExpiry(ctx, on)
         if (on) {
             INSTALL_RESTRICTIONS.forEach { dpm.clearUserRestriction(admin, it) }
             runCatching { dpm.setApplicationHidden(admin, PLAY_STORE, false) }
@@ -275,9 +277,45 @@ object Kiosk {
         }
     }
 
+    /**
+     * Setup mode ends by itself after 30 minutes even if nobody comes back to the home screen
+     * (e.g. a kid wandered off into the Play Store): an alarm brings the locked home screen back.
+     */
+    private fun scheduleSetupExpiry(ctx: Context, on: Boolean) {
+        val app = ctx.applicationContext
+        val alarms = app.getSystemService(android.app.AlarmManager::class.java)
+        val pi = android.app.PendingIntent.getBroadcast(
+            app, 1, Intent(app, RelockReceiver::class.java).setAction(RelockReceiver.ACTION_SETUP_EXPIRED),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        if (on) alarms.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, Prefs(app).setupUntil + 1_000, pi)
+        else alarms.cancel(pi)
+    }
+
     /** Location on (with Play services allowed to use it, and locked on) or off, for Find My Device. */
     fun applyLocation(ctx: Context, on: Boolean) {
         if (!isOwner(ctx)) return
+        val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
+        setLocationMode(ctx, on, highAccuracy = true)
+        val grant = if (on) DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED else DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT
+        listOf(
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION,
+            android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
+        ).forEach { perm -> runCatching { dpm.setPermissionGrantState(admin, GMS, perm, grant) } }
+    }
+
+    /**
+     * Android lists nearby Wi-Fi networks and Bluetooth devices only while location is on, so the
+     * Wi-Fi and Bluetooth pages turn it on while they're open. Nothing to do if Find my player
+     * already keeps it on. Device-only mode, so Google's location-consent popup never appears.
+     */
+    fun setScanLocation(ctx: Context, on: Boolean) {
+        if (!isOwner(ctx) || Prefs(ctx).findMyPlayer) return
+        setLocationMode(ctx, on, highAccuracy = false)
+    }
+
+    private fun setLocationMode(ctx: Context, on: Boolean, highAccuracy: Boolean) {
         val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
         dpm.clearUserRestriction(admin, UserManager.DISALLOW_CONFIG_LOCATION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -285,18 +323,34 @@ object Kiosk {
                 .onFailure { Log.w(AdminReceiver.TAG, "location: ${it.message}") }
         } else {
             @Suppress("DEPRECATION")
-            runCatching { dpm.setSecureSetting(admin, Settings.Secure.LOCATION_MODE,
-                if (on) Settings.Secure.LOCATION_MODE_HIGH_ACCURACY.toString() else Settings.Secure.LOCATION_MODE_OFF.toString()) }
+            val mode = when {
+                !on -> Settings.Secure.LOCATION_MODE_OFF
+                highAccuracy -> Settings.Secure.LOCATION_MODE_HIGH_ACCURACY
+                else -> Settings.Secure.LOCATION_MODE_SENSORS_ONLY
+            }
+            @Suppress("DEPRECATION")
+            runCatching { dpm.setSecureSetting(admin, Settings.Secure.LOCATION_MODE, mode.toString()) }
                 .onFailure { Log.w(AdminReceiver.TAG, "location mode: ${it.message}") }
         }
-        val grant = if (on) DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED else DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT
-        listOf(
-            android.Manifest.permission.ACCESS_FINE_LOCATION,
-            android.Manifest.permission.ACCESS_COARSE_LOCATION,
-            android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
-        ).forEach { perm -> runCatching { dpm.setPermissionGrantState(admin, GMS, perm, grant) } }
-        // Locked either way so the Wi-Fi/Bluetooth pages the home screen opens can't change it.
+        // Locked either way so nothing else on the player can change it.
         dpm.addUserRestriction(admin, UserManager.DISALLOW_CONFIG_LOCATION)
+    }
+
+    /** Runtime permissions our own Wi-Fi and Bluetooth pages need. Granted silently as device owner. */
+    private val SELF_PERMISSIONS = listOf(
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.NEARBY_WIFI_DEVICES"
+    )
+
+    fun grantSelf(ctx: Context) {
+        if (!isOwner(ctx)) return
+        val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
+        SELF_PERMISSIONS.forEach { perm ->
+            runCatching { dpm.setPermissionGrantState(admin, ctx.packageName, perm, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED) }
+        }
     }
 
     fun isAdbLocked(ctx: Context): Boolean =

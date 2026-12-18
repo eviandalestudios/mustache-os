@@ -62,7 +62,7 @@ class AdminActivity : AppCompatActivity() {
         row(R.id.row_settings) {
             // Maintenance window: lock task off so Settings can hand off to GMS (add Google
             // account), captive portal, etc. Home/Back to the launcher or the timeout re-locks.
-            SettingsAccess.openSettings(this, SettingsTarget.ROOT, unlock = true)
+            SettingsAccess.openSettings(this, SettingsTarget.ROOT)
         }
         row(R.id.row_unlock) {
             // Temporarily drop out of lock task (until next KioskActivity resume or timeout).
