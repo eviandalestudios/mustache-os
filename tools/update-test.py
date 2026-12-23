@@ -47,8 +47,8 @@ def serve(path, version, sha=None):
 
 
 def nodes():
-    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
-    xml = adb("exec-out", "cat", "/sdcard/ui.xml", check=False)
+    adb("shell", "uiautomator", "dump", "/data/local/tmp/ui.xml", check=False)
+    xml = adb("exec-out", "cat", "/data/local/tmp/ui.xml", check=False)
     try:
         return list(ET.fromstring(xml[xml.index("<?xml"):]).iter("node"))
     except (ValueError, ET.ParseError):
@@ -71,8 +71,8 @@ def find(text=None, rid=None, timeout=60, scroll=False):
 def diagnose():
     """Everything needed to see what went wrong from the CI log alone."""
     shot("not-found")
-    print("dump:", adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False).strip())
-    print(adb("exec-out", "cat", "/sdcard/ui.xml", check=False)[:3000])
+    print("dump:", adb("shell", "uiautomator", "dump", "/data/local/tmp/ui.xml", check=False).strip())
+    print(adb("exec-out", "cat", "/data/local/tmp/ui.xml", check=False)[:3000])
     print(adb("shell", "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|isKeyguardShowing|mAwake'; dumpsys activity activities | grep -E 'ResumedActivity|mLockTaskModeState'", check=False))
     log = adb("logcat", "-d", check=False).splitlines()
     print("\n".join([l for l in log if re.search(r"SpotKiosk|AndroidRuntime|FATAL|ANR in|UiAuto|AccessibilityNodeInfoDumper", l)][-60:]))
