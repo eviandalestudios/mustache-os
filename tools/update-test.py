@@ -7,7 +7,7 @@ Usage: update-test.py OLD.apk NEW.apk OTHERKEY.apk SCREENSHOT_DIR
   OTHERKEY  a higher version, signed with a different key
 The emulator must be freshly wiped (no accounts), or Android refuses the device owner.
 """
-import hashlib, http.server, json, os, re, subprocess, sys, threading, time
+import base64, hashlib, http.server, json, os, re, subprocess, sys, threading, time
 import xml.etree.ElementTree as ET
 
 PKG = "com.uskali.spotkiosk"
@@ -64,8 +64,20 @@ def find(text=None, rid=None, timeout=60, scroll=False):
         if scroll:
             adb("shell", "input", "swipe", "200", "500", "200", "350", "400")
         time.sleep(1)
-    shot("not-found")
+    diagnose()
     raise AssertionError(f"not on screen: text={text} id={rid}; saw {[n.get('text') for n in nodes() if n.get('text')]}")
+
+
+def diagnose():
+    """Everything needed to see what went wrong from the CI log alone."""
+    shot("not-found")
+    print("dump:", adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False).strip())
+    print(adb("exec-out", "cat", "/sdcard/ui.xml", check=False)[:3000])
+    print(adb("shell", "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|isKeyguardShowing|mAwake'; dumpsys activity activities | grep -E 'ResumedActivity|mLockTaskModeState'", check=False))
+    log = adb("logcat", "-d", check=False).splitlines()
+    print("\n".join([l for l in log if re.search(r"SpotKiosk|AndroidRuntime|FATAL|ANR in|UiAuto|AccessibilityNodeInfoDumper", l)][-60:]))
+    with open(f"{shots}/not-found.png", "rb") as f:
+        print("screenshot (base64 png):", base64.b64encode(f.read()).decode())
 
 
 def tap(node):
@@ -113,6 +125,8 @@ def update():
 
 threading.Thread(target=http.server.ThreadingHTTPServer(("", 8099), Feed).serve_forever, daemon=True).start()
 
+adb("shell", "wm", "size", "480x800")  # the G7's screen
+adb("shell", "wm", "density", "240")
 adb("install", "-r", old)
 print(adb("shell", "dpm", "set-device-owner", f"{PKG}/.AdminReceiver"))
 adb("shell", "am", "start", "-n", f"{PKG}/.KioskActivity")
