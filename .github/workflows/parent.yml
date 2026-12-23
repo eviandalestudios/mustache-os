@@ -69,10 +69,11 @@ jobs:
               -no-snapshot -memory 3072 -cores 2 -gpu swiftshader_indirect > $1.log 2>&1 &
           }
           start player 5554; start phone 5556
+          sleep 15; tail -n 40 player.log phone.log; "$SDK/avdmanager" list avd
           for s in 5554 5556; do
-            timeout 300 "$ANDROID_HOME/platform-tools/adb" -s emulator-$s wait-for-device shell \
+            timeout 180 "$ANDROID_HOME/platform-tools/adb" -s emulator-$s wait-for-device shell \
               'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' ||
-              { free -m; df -h .; adb devices; tail -n 40 player.log phone.log; exit 1; }
+              { free -m; df -h .; "$ANDROID_HOME/platform-tools/adb" devices; tail -n 40 player.log phone.log; exit 1; }
           done
       - run: pip install opencv-python-headless
       - name: Try them together
