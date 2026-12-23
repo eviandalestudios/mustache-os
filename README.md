@@ -77,6 +77,12 @@ Not every player's setup screen supports the 6-tap QR mode. If nothing happens, 
 
 Maintainers: `.\tools\release.ps1` builds the release APK and prints the QR payload. Upload `out\MustacheOS.apk` and `out\MustacheOS-Installer.zip` to a GitHub release; the QR always points at the latest release.
 
+## Updating a player
+
+Maintenance > **Update Mustache OS** checks the latest GitHub release and installs it over Wi-Fi. No PC needed, and the PIN, settings and apps stay. Mustache OS never checks by itself.
+
+Android only accepts an update signed with the key the player was set up with. A player set up with another key says so and can only be updated from that key's PC (`.\tools\update.ps1`). Players on 0.2.1 or older don't have the button yet and need one last update over USB.
+
 ## Signing key
 
 This repo ships no signing key. Make your own once, before you provision a device, and back it up: a device owner can only be updated by an APK signed with the same key, and losing it means a factory reset to ever update the device.

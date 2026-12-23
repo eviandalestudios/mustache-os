@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Checks "Update Mustache OS" on a running emulator, tapping through it like a grown-up would.
+
+Usage: update-test.py OLD.apk NEW.apk OTHERKEY.apk SCREENSHOT_DIR
+  OLD       a build with -PupdateUrl=http://10.0.2.2:8099/latest
+  NEW       a higher version, same key
+  OTHERKEY  a higher version, signed with a different key
+The emulator must be freshly wiped (no accounts), or Android refuses the device owner.
+"""
+import hashlib, http.server, json, os, re, subprocess, sys, threading, time
+import xml.etree.ElementTree as ET
+
+PKG = "com.uskali.spotkiosk"
+old, new, other, shots = sys.argv[1:]
+os.makedirs(shots, exist_ok=True)
+serving = {}
+
+
+def adb(*args, check=True):
+    r = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=180)
+    if check and r.returncode:
+        raise RuntimeError(f"adb {args}: {r.stdout}{r.stderr}")
+    return r.stdout + r.stderr
+
+
+class Feed(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/latest":
+            apk = serving["apk"]
+            body = json.dumps({"tag_name": "v" + serving["version"], "assets": [{
+                "name": "MustacheOS.apk", "size": len(apk), "digest": "sha256:" + serving["sha"],
+                "browser_download_url": "http://10.0.2.2:8099/MustacheOS.apk"}]}).encode()
+        else:
+            body = serving["apk"]
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        print("feed:", self.path)
+
+
+def serve(path, version, sha=None):
+    data = open(path, "rb").read()
+    serving.update(apk=data, version=version, sha=sha or hashlib.sha256(data).hexdigest())
+
+
+def nodes():
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
+    xml = adb("exec-out", "cat", "/sdcard/ui.xml", check=False)
+    try:
+        return list(ET.fromstring(xml[xml.index("<?xml"):]).iter("node"))
+    except (ValueError, ET.ParseError):
+        return []
+
+
+def find(text=None, rid=None, timeout=60, scroll=False):
+    end = time.time() + timeout
+    while time.time() < end:
+        for n in nodes():
+            if (text is None or re.search(text, n.get("text"), re.I)) and (rid is None or n.get("resource-id").endswith("/" + rid)):
+                return n
+        if scroll:
+            adb("shell", "input", "swipe", "200", "500", "200", "350", "400")
+        time.sleep(1)
+    shot("not-found")
+    raise AssertionError(f"not on screen: text={text} id={rid}; saw {[n.get('text') for n in nodes() if n.get('text')]}")
+
+
+def tap(node):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+
+
+def shot(name):
+    with open(f"{shots}/{name}.png", "wb") as f:
+        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+
+
+def pin():
+    for d in "123456":
+        tap(find(rid="key_" + d))
+    time.sleep(2)
+
+
+def version():
+    return re.search(r"versionName=(\S+)", adb("shell", "dumpsys", "package", PKG)).group(1)
+
+
+def locked():
+    out = adb("shell", "dumpsys", "activity", "activities")
+    return "mLockTaskModeState=LOCKED" in out
+
+
+def open_maintenance():
+    adb("shell", "input", "keyevent", "HOME")
+    status = find(rid="status")
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", status.get("bounds")))
+    x, y = str((x1 + x2) // 2), str((y1 + y2) // 2)
+    adb("shell", "input", "swipe", x, y, x, y, "1200")
+    find("Maintenance", rid="pin_title")
+    pin()
+    find(rid="row_update", scroll=True)
+
+
+def update():
+    tap(find(rid="row_update", scroll=True))
+    find("^Update to")
+    shot("offer-" + serving["version"])
+    tap(find("^Update$"))
+
+
+threading.Thread(target=http.server.ThreadingHTTPServer(("", 8099), Feed).serve_forever, daemon=True).start()
+
+adb("install", "-r", old)
+print(adb("shell", "dpm", "set-device-owner", f"{PKG}/.AdminReceiver"))
+adb("shell", "am", "start", "-n", f"{PKG}/.KioskActivity")
+find("Set a grown-ups PIN")
+pin(); pin()
+before = version()
+
+serve(old, before)
+open_maintenance()
+tap(find(rid="row_update", scroll=True))
+find("This is the latest version", rid="hint_update")
+shot("up-to-date")
+print("ok: nothing newer")
+
+serve(new, "9.0.0", sha="0" * 64)
+update()
+find("download stopped", rid="hint_update")
+assert version() == before
+print("ok: damaged download refused")
+
+serve(other, "9.0.0")
+update()
+find("different signing key", rid="hint_update")
+shot("other-key")
+assert version() == before
+print("ok: other key refused")
+
+serve(new, "9.0.0")
+update()
+end = time.time() + 120
+while version() == before and time.time() < end:
+    time.sleep(2)
+assert version() == "9.0.0", version()
+find(rid="tile_spotify")
+end = time.time() + 30
+while not locked() and time.time() < end:
+    time.sleep(1)
+shot("after-update")
+assert locked(), "player is not locked after the update"
+assert "Device Owner" in adb("shell", "dumpsys", "device_policy")
+open_maintenance()  # the old PIN still works
+find("9\\.0\\.0", rid="val_update")
+shot("maintenance-after")
+print("ok: updated to 9.0.0, still locked, same PIN")

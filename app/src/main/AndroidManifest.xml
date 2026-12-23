@@ -4,6 +4,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
+    <!-- "Update Mustache OS" in Maintenance (Updater) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Mustache OS Wi-Fi and Bluetooth pages (WifiActivity, BluetoothActivity) -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
@@ -23,6 +26,7 @@
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.SpotKiosk"
         android:allowBackup="false"
+        android:usesCleartextTraffic="${cleartext}"
         android:supportsRtl="true">
 
         <!--
@@ -106,6 +110,11 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Result of an update started from Maintenance. -->
+        <receiver
+            android:name=".UpdateReceiver"
+            android:exported="false" />
 
         <!-- AlarmManager backup for the maintenance-window timeout. -->
         <receiver
