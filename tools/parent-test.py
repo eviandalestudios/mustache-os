@@ -212,13 +212,16 @@ assert not playing(); find(PLAYER, rid="tile_yoto"); print("ok: a paused app doe
 addresses = re.findall(r"inet (10\.[\d.]+|192\.[\d.]+)", sh(PLAYER, "ip", "-4", "addr"))
 print("player addresses:", addresses, "straight from the phone:",
       [sh(PHONE, f"nc -w 2 {a} {PORT} < /dev/null; echo {a} $?").strip() for a in addresses])
+# Android saves a suspension 10 seconds late, so restart at once: the pause must hold anyway.
+tap(PHONE, "Let it play again"); until("it plays again", lambda: not suspended(MUSIC)); time.sleep(12)
+tap(PHONE, "Pause the player now"); until("paused just before the restart", lambda: suspended(MUSIC))
 online(False)
 sh(PLAYER, "reboot"); time.sleep(8)
 adb(PLAYER, "wait-for-device")
 until("player restarted", lambda: sh(PLAYER, "getprop", "sys.boot_completed").strip() == "1", 240)
 find(PLAYER, rid="tile_yoto", timeout=120)
 until("the guard comes back by itself", guard_running, 60)
-assert suspended(MUSIC); print("ok: still paused after a restart")
+until("still paused after a restart", lambda: suspended(MUSIC), 20)
 
 # ---- Changes made while out of reach arrive later ----
 find(PHONE, "Out of reach")

@@ -186,11 +186,14 @@ object Controls {
 
     // ---- Making Android follow the rules ----
 
+    /** Whether "suspended" was checked against Android since this process started. */
+    private var compared = false
+
     fun enforce(ctx: Context) { synchronized(lock) {
         if (!Kiosk.isOwner(ctx) || !Kiosk.userSetupComplete(ctx)) return
         val p = sp(ctx)
-        val suspended = p.getStringSet("suspended", emptySet())!!.toSet()
-        if (phones(ctx).isEmpty() && suspended.isEmpty()) return
+        val noted = p.getStringSet("suspended", emptySet())!!.toSet()
+        if (phones(ctx).isEmpty() && noted.isEmpty()) return
         val dpm = Kiosk.dpm(ctx); val admin = AdminReceiver.component(ctx); val pm = ctx.packageManager
         val v = verdict(ctx)
 
@@ -200,10 +203,14 @@ object Controls {
             runCatching { if (dpm.isApplicationHidden(admin, pkg)) dpm.setApplicationHidden(admin, pkg, false) }
         }
         val installed = known.filter { runCatching { pm.getPackageInfo(it, 0) }.isSuccess }
+        // Android saves a suspension some 10 seconds late, so switching the player off right after a
+        // change undoes it. Look at what is really suspended once after every start.
+        val suspended = if (compared) noted
+            else installed.filter { runCatching { dpm.isPackageSuspended(admin, it) }.getOrDefault(it in noted) }.toSet()
         val blocked = installed.filter { v.block(it) != null }.toSet()
         val usable = usableApps(ctx).sorted().joinToString("|")
 
-        if (blocked != suspended || usable != p.getString("usable", null)) {
+        if (blocked != suspended || blocked != noted || usable != p.getString("usable", null)) {
             runCatching { dpm.setPackagesSuspended(admin, (suspended - blocked).toTypedArray(), false) }
                 .onFailure { Log.w(AdminReceiver.TAG, "unsuspend: ${it.message}") }
             // Suspended: can't open, can't start sound, can't notify. Its data and sign-in stay.
@@ -215,6 +222,8 @@ object Controls {
             p.edit().putStringSet("suspended", blocked).putString("usable", usable).commit()
             changed()
         }
+
+        compared = true
 
         val running = active ?: return
         if (running !in blocked || unlocked(ctx)) return
@@ -243,13 +252,25 @@ object Controls {
         if (Kiosk.isOwner(ctx)) runCatching {
             Kiosk.dpm(ctx).setPackagesSuspended(AdminReceiver.component(ctx), suspended.toTypedArray(), false)
         }
-        sp(ctx).edit().clear().commit()
+        sp(ctx).edit().clear().putBoolean("cleared", true).commit()
         logFile(ctx).delete()
         active = null; session = null
         if (Kiosk.isOwner(ctx)) runCatching { Kiosk.refreshLockTask(ctx) }
         GuardService.sync(ctx)
         changed()
     }
+
+    /** After a restart: the same late saving can leave apps suspended with no phone left to free them. */
+    fun onBoot(ctx: Context) { synchronized(lock) {
+        if (!sp(ctx).getBoolean("cleared", false)) return
+        if (phones(ctx).isEmpty() && Kiosk.isOwner(ctx)) runCatching {
+            val dpm = Kiosk.dpm(ctx); val admin = AdminReceiver.component(ctx)
+            val stuck = ctx.packageManager.getInstalledPackages(0).map { it.packageName }
+                .filter { runCatching { dpm.isPackageSuspended(admin, it) }.getOrDefault(false) }
+            if (stuck.isNotEmpty()) dpm.setPackagesSuspended(admin, stuck.toTypedArray(), false)
+        }.onFailure { Log.w(AdminReceiver.TAG, "free apps: ${it.message}"); return }
+        sp(ctx).edit().remove("cleared").commit()
+    } }
 
     // ---- Activity log ----
 

@@ -21,6 +21,7 @@ class BootReceiver : BroadcastReceiver() {
                     // elapsedRealtime deadlines reset on reboot, so both windows close here.
                     SettingsAccess.endWindow(app)
                     PinStore.onBoot(app)
+                    Controls.onBoot(app)
                     Kiosk.setSetupMode(app, false) // also clears the policy stamp and re-applies
                     Controls.log(app, LogEvent.Kind.STARTED)
                 } else {
