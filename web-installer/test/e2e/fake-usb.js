@@ -71,7 +71,7 @@
     serialNumber: "FAKE123", productName: "SM-T220", manufacturerName: "samsung", vendorId: 0x04e8, productId: 0x6860,
     opened: false, configuration: config, configurations: [config],
     async open() { this.opened = true; }, async close() { this.opened = false; },
-    async selectConfiguration() {}, async claimInterface() { iface.claimed = true; }, async releaseInterface() {}, async selectAlternateInterface() {}, async reset() {},
+    async clearHalt() {}, async selectConfiguration() {}, async claimInterface() { iface.claimed = true; }, async releaseInterface() {}, async selectAlternateInterface() {}, async reset() {},
     async transferOut(ep, data) { try { return await this._out(ep, data); } catch (e) { F.err = String(e.stack); throw e; } },
     async _out(ep, data) {
       const u = data instanceof Uint8Array ? data : new Uint8Array(data.buffer || data);
