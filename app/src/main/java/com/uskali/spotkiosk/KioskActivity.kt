@@ -99,8 +99,11 @@ class KioskActivity : AppCompatActivity() {
         // No PIN yet (just set up): until there is one, anyone who finds the corner gets into
         // Maintenance. Ask whoever just finished setup, i.e. the grown-up, to pick one now.
         if (!PinStore.hasPin(this) && Kiosk.isOwner(this) && Kiosk.userSetupComplete(this) && !askedForPin) {
-            askedForPin = true
-            window.decorView.post { pins.setNew { render() } }
+            window.decorView.post {
+                if (askedForPin || isFinishing || isDestroyed || PinStore.hasPin(this)) return@post
+                askedForPin = true
+                pins.setNew { render() }
+            }
         }
     }
 
@@ -111,6 +114,8 @@ class KioskActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(usbAttached) }
+        // Android restarted this screen (new theme or screen size) while it asked: ask again.
+        if (pins.isOpen) askedForPin = false
         pins.dismiss()
         super.onDestroy()
     }

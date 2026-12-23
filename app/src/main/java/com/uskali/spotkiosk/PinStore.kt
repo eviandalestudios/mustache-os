@@ -86,6 +86,7 @@ object PinStore {
  */
 class PinDialogs(private val activity: Activity) {
     private var open: Dialog? = null
+    val isOpen get() = open?.isShowing == true
 
     fun dismiss() { open?.dismiss(); open = null }
 
