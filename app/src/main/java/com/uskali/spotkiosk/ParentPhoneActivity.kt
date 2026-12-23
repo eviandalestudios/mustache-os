@@ -67,7 +67,7 @@ class ParentPhoneActivity : AppCompatActivity() {
             return
         }
         pairing = pairing.copy(port = GuardService.port)
-        text.text = "On your phone, open Mustache Parent and tap Scan the code. " +
+        text.text = "On your phone, open Mustache OS Parent Controls and tap Scan the code. " +
             (if (bluetooth) "Being on the same Wi-Fi is best; Bluetooth works too.\n\n" else "Both need to be on the same Wi-Fi.\n\n") +
             "Only scan it with a phone you trust: it can then control this player."
         qr.setImageBitmap(qrCode(pairing.encode()))

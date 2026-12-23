@@ -1,3 +1,5 @@
 <resources>
-    <string name="app_name">Mustache Parent</string>
+    <string name="app_name">Mustache OS Parent Controls</string>
+    <!-- Under the icon, where the full name would be cut to "Mustache OS...", the same as the player. -->
+    <string name="short_name">Parent Controls</string>
 </resources>

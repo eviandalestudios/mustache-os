@@ -59,9 +59,9 @@ import com.eviandalestudios.mustache.link.Block
 import com.eviandalestudios.mustache.link.LogEvent
 import com.eviandalestudios.mustache.link.Pairing
 import com.eviandalestudios.mustache.link.PlayerStatus
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.zxing.client.android.Intents
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
     private var afterAsking: (() -> Unit)? = null
     private val askBluetooth = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (model.bluetoothAllowed) afterAsking?.invoke()
-        else model.message = "Without that permission this phone can only use Wi-Fi. You can allow it in Android's settings for Mustache Parent."
+        else model.message = "Without that permission this phone can only use Wi-Fi. You can allow it in Android's settings for Mustache OS Parent Controls."
         afterAsking = null
     }
 
@@ -109,12 +109,17 @@ class MainActivity : ComponentActivity() {
         model.pair(i.getStringExtra("host")?.let { code.copy(hosts = listOf(it)) }?.encode() ?: code.encode())
     }
 
-    private fun scan() {
-        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-        GmsBarcodeScanning.getClient(this, options).startScan()
-            .addOnSuccessListener { b -> b.rawValue?.let(model::pair) }
-            .addOnFailureListener { model.message = "The scanner couldn't open. Google Play services may still be downloading it. Try again in a minute." }
+    private val scanner = registerForActivityResult(ScanContract()) { r ->
+        val code = r.contents
+        if (code != null) model.pair(code)
+        else if (r.originalIntent?.hasExtra(Intents.Scan.MISSING_CAMERA_PERMISSION) == true)
+            model.message = "Scanning needs the camera. You can allow it in Android's settings for Mustache OS Parent Controls."
     }
+
+    private fun scan() = scanner.launch(
+        ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setBeepEnabled(false).setOrientationLocked(false)
+            .setPrompt("Point the camera at the code on the player")
+    )
 }
 
 @Composable
@@ -166,7 +171,7 @@ private fun App(m: ParentModel, scan: () -> Unit, withBluetooth: (() -> Unit) ->
 @Composable
 private fun Welcome(scan: () -> Unit) {
     Label("Eviandale Studios")
-    Text("Mustache Parent", Modifier.padding(top = 4.dp, bottom = 14.dp), style = MaterialTheme.typography.displaySmall)
+    Text("Mustache OS Parent Controls", Modifier.padding(top = 4.dp, bottom = 14.dp), style = MaterialTheme.typography.displaySmall)
     DoubleRule()
     Text("Choose the apps on your child's Mustache OS player, set time limits and a bedtime, and see what was used.", Modifier.padding(top = 20.dp))
     Section("Connect a player") {
@@ -198,7 +203,7 @@ private fun Home(m: ParentModel, p: Player, scan: () -> Unit, go: (Page) -> Unit
             TextButton({ m.select(other.pairing.id) }) { Text(other.name, color = if (other === p) Ink else LakeText) }
         }
     }
-    Label(if (m.players.size > 1) "Mustache Parent" else p.name)
+    Label(if (m.players.size > 1) "Mustache OS Parent Controls" else p.name)
     Text(headline(m, p), Modifier.padding(top = 4.dp, bottom = 14.dp), style = MaterialTheme.typography.displaySmall)
     DoubleRule()
     ReachNote(m, p)
@@ -368,7 +373,7 @@ private fun ThisPlayer(m: ParentModel, p: Player, scan: () -> Unit, withBluetoot
     }
     if (m.reach == Reach.REMOVED) MainButton("Scan the code again", Modifier.padding(top = 20.dp).fillMaxWidth(), onClick = scan)
     QuietButton("Remove this player", Modifier.padding(top = 20.dp).fillMaxWidth()) { removing = true }
-    Small("Mustache Parent ${BuildConfig.VERSION_NAME}, by Eviandale Studios. Everything stays on this phone and the player.", Modifier.padding(top = 20.dp))
+    Small("Mustache OS Parent Controls ${BuildConfig.VERSION_NAME}, by Eviandale Studios. Everything stays on this phone and the player.", Modifier.padding(top = 20.dp))
     if (renaming) {
         var name by remember { mutableStateOf(p.name) }
         AlertDialog({ renaming = false }, { TextButton({ m.rename(name); renaming = false }) { Text("Save", color = LakeText) } },

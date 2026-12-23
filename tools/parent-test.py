@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tries Mustache Parent and Mustache OS together, tapping through both like a grown-up would.
+"""Tries Mustache OS Parent Controls and Mustache OS together, tapping through both like a grown-up would.
 
 Usage: parent-test.py PLAYER_SERIAL PHONE_SERIAL APP.apk PARENT.apk MUSIC.apk SCREENSHOT_DIR [bluetooth]
 Two running emulators. The player must be freshly wiped (no accounts), or Android refuses the
@@ -13,7 +13,7 @@ import zxingcpp
 
 PLAYER, PHONE, app, parent, music, shots = sys.argv[1:7]
 BLUETOOTH = "bluetooth" in sys.argv[7:]
-OS, PARENT, MUSIC = "com.uskali.spotkiosk", "com.eviandalestudios.mustacheparent", "com.yotoplay.yoto"
+OS, PARENT, MUSIC = "com.uskali.spotkiosk", "com.eviandalestudios.mustacheosparentcontrols", "com.yotoplay.yoto"
 PORT = 47321
 os.makedirs(shots, exist_ok=True)
 
@@ -167,6 +167,9 @@ print("ok: nothing extra runs without a parent phone")
 awake(PHONE); sh(PHONE, "wm", "dismiss-keyguard")
 sh(PHONE, "am", "start", "-n", f"{PARENT}/com.eviandalestudios.mustache.parent.MainActivity")
 find(PHONE, "Scan the code", timeout=90); shot(PHONE, "1-welcome")
+sh(PHONE, "pm", "grant", PARENT, "android.permission.CAMERA")
+tap(PHONE, "Scan the code"); find(PHONE, "Point the camera"); shot(PHONE, "1-scanner"); print("ok: the scanner opens")
+sh(PHONE, "input", "keyevent", "BACK"); find(PHONE, "Scan the code")
 parent_page()
 time.sleep(2)  # let the screen settle
 # Not OpenCV's own reader: it misses about 1 in 10 perfect codes.

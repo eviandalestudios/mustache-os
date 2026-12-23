@@ -1,4 +1,4 @@
-// Mustache Parent: the grown-up's phone app that controls a Mustache OS player.
+// Mustache OS Parent Controls: the grown-up's phone app that controls a Mustache OS player.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.serialization")
@@ -9,11 +9,24 @@ android {
     namespace = "com.eviandalestudios.mustache.parent"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.eviandalestudios.mustacheparent" // permanent after the first Play upload
+        applicationId = "com.eviandalestudios.mustacheosparentcontrols" // permanent after the first Play upload
         minSdk = 26
         targetSdk = 36
+        // Every upload to Google Play needs a higher code.
         versionCode = 1
         versionName = "0.1.0"
+    }
+    // Google Play gets a bundle signed with the studio's upload key, named only by environment
+    // variables. Without them the release build is unsigned.
+    val uploadKey = System.getenv("PLAY_UPLOAD_KEYSTORE")
+    if (uploadKey != null) {
+        signingConfigs.create("upload") {
+            storeFile = file(uploadKey)
+            storePassword = System.getenv("PLAY_UPLOAD_PASSWORD")
+            keyAlias = System.getenv("PLAY_UPLOAD_ALIAS") ?: "upload"
+            keyPassword = System.getenv("PLAY_UPLOAD_PASSWORD")
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("upload")
     }
     buildFeatures {
         compose = true
@@ -31,6 +44,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    // Google's scanner screen: reads the QR code without this app needing the camera permission.
-    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // Reads the QR code on the phone itself. Google's scanner would send usage data to Google.
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 }

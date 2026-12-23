@@ -1,4 +1,4 @@
-# Builds Mustache OS and Mustache Parent and tries them together: one emulator is the player,
+# Builds Mustache OS and Mustache OS Parent Controls and tries them together: one emulator is the player,
 # one is the grown-up's phone. Throwaway keys only.
 name: Parent app
 
@@ -27,7 +27,7 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
-      - run: chmod +x gradlew && ./gradlew :link:test :app:assembleDebug :parent:assembleDebug :test-music:assembleDebug -PtestMusic
+      - run: chmod +x gradlew && ./gradlew :link:test :app:assembleDebug :parent:assembleDebug :parent:bundleRelease :test-music:assembleDebug -PtestMusic
       - uses: actions/upload-artifact@v7
         with:
           name: parent-apks
