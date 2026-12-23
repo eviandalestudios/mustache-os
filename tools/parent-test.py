@@ -48,12 +48,12 @@ def said(n):
     return n.get("text") or n.get("content-desc") or ""
 
 
-def find(dev, text=None, rid=None, timeout=40, scroll=False):
+def find(dev, text=None, rid=None, timeout=40, scroll=False, last=False):
     end = time.time() + timeout
     seen = []
     while time.time() < end:
         seen = nodes(dev)
-        for n in seen:
+        for n in reversed(seen) if last else seen:
             if (text is None or re.search(text, said(n), re.I)) and (rid is None or n.get("resource-id").endswith("/" + rid)):
                 return n
         if scroll:
@@ -210,8 +210,8 @@ assert not playing(); find(PLAYER, rid="tile_yoto"); print("ok: a paused app doe
 
 # ---- The player follows the rules after a restart, without the phone ----
 addresses = re.findall(r"inet (10\.[\d.]+|192\.[\d.]+)", sh(PLAYER, "ip", "-4", "addr"))
-print("player addresses:", addresses, "reached straight from the phone:",
-      [a for a in addresses if "yes" in sh(PHONE, f"nc -z -w 2 {a} {PORT} && echo yes")])
+print("player addresses:", addresses, "straight from the phone:",
+      [sh(PHONE, f"nc -w 2 {a} {PORT} < /dev/null; echo {a} $?").strip() for a in addresses])
 online(False)
 sh(PLAYER, "reboot"); time.sleep(8)
 adb(PLAYER, "wait-for-device")
@@ -229,7 +229,7 @@ until("the waiting change arrives", lambda: not suspended(MUSIC), 60)
 # ---- Bedtime, with the screen off ----
 tap(PHONE, "^Time limits and bedtime$", scroll=True)
 tap(PHONE, "^Monday to Friday$"); shot(PHONE, "7-limit"); tap(PHONE, "^1 h$")
-tap(PHONE, "^Bedtime$", scroll=True); find(PHONE, "Nothing plays from"); time.sleep(1); shot(PHONE, "8-time")
+tap(PHONE, "^Bedtime$", scroll=True, last=True); find(PHONE, "Nothing plays from"); time.sleep(1); shot(PHONE, "8-time")
 adb(PLAYER, "root"); time.sleep(3); adb(PLAYER, "wait-for-device"); forward()
 sh(PLAYER, "settings", "put", "global", "auto_time", "0")
 day = time.strftime("%m%d", time.gmtime())
@@ -256,7 +256,7 @@ if BLUETOOTH:
     sh(PLAYER, "svc", "bluetooth", "enable"); sh(PHONE, "svc", "bluetooth", "enable")
     for p in ("BLUETOOTH_SCAN", "BLUETOOTH_CONNECT"):
         sh(PHONE, "pm", "grant", PARENT, "android.permission." + p)
-    tap(PHONE, "^This player$", scroll=True); tap(PHONE, "^Bluetooth$")
+    tap(PHONE, "^This player$", scroll=True); tap(PHONE, "^Bluetooth$", last=True)
     time.sleep(8); shot(PHONE, "11-bluetooth"); to_home()
     online(False)
     find(PHONE, "Connected with Bluetooth", timeout=90); shot(PHONE, "12-over-bluetooth")
