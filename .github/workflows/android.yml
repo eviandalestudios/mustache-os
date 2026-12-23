@@ -62,15 +62,23 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          # The runner sets XDG_CONFIG_HOME, which makes avdmanager and the emulator look in different places.
+          mkdir -p screenshots "$HOME/avd" && export ANDROID_AVD_HOME="$HOME/avd"
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
           IMAGE="system-images;android-${{ matrix.api }};default;x86_64"
           yes | "$SDK/sdkmanager" emulator platform-tools "$IMAGE" > /dev/null
           echo no | "$SDK/avdmanager" create avd -n test -k "$IMAGE" -d "Nexus 5"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim \
-            -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
-          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
-            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+            -no-snapshot -gpu swiftshader_indirect > screenshots/emulator.log 2>&1 &
+          EMULATOR=$!
+          adb() { timeout 20 "$ANDROID_HOME/platform-tools/adb" "$@"; }
+          for _ in $(seq 120); do
+            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && exit 0
+            kill -0 $EMULATOR || break
+            sleep 5
+          done
+          cat screenshots/emulator.log; exit 1
       - name: Update from Maintenance
         run: python3 -u tools/update-test.py apks/old.apk apks/new.apk apks/other.apk screenshots
       - if: always()
