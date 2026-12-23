@@ -140,8 +140,11 @@ for left in range(30, -1, -1):
         raise RuntimeError(out)
     time.sleep(3)
 adb("shell", "am", "start", "-n", f"{PKG}/.KioskActivity")
-find("Set a grown-ups PIN")
-pin(); pin()
+find("Pick 6 digits", timeout=90)
+pin()
+find("Enter the same 6 digits again")  # not the first dialog on its way out
+pin()
+find(rid="status"); assert not any(n.get("resource-id").endswith("/pin_title") for n in nodes()), "PIN not accepted"
 before = version()
 
 serve(old, before)

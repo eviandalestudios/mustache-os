@@ -141,8 +141,11 @@ adb(PHONE, "install", "-r", parent)
 # Android 14 says "already some accounts" until it has counted them, a while after it starts.
 until("Mustache OS is device owner", lambda: "Success" in sh(PLAYER, "dpm", "set-device-owner", f"{OS}/.AdminReceiver"), 90)
 sh(PLAYER, "am", "start", "-n", f"{OS}/.KioskActivity")
-find(PLAYER, "Set a grown-ups PIN", timeout=90)
-pin(); pin()
+find(PLAYER, "Pick 6 digits", timeout=90)
+pin()
+find(PLAYER, "Enter the same 6 digits again")  # not the first dialog on its way out
+pin()
+find(PLAYER, rid="status"); assert not any(n.get("resource-id").endswith("/pin_title") for n in nodes(PLAYER)), "PIN not accepted"
 assert not guard_running(), "the guard runs without a parent phone"
 print("ok: nothing extra runs without a parent phone")
 
