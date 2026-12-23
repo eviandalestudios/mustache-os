@@ -58,9 +58,9 @@ Cheap players have small batteries (the G7: 2000 mAh). Mustache OS keeps its own
 
 What helps most beyond that is in Spotify: download playlists so they play offline, then streaming over Wi-Fi isn't needed. Wi-Fi streaming and screen-on time are what drain these players, and that limit is the hardware.
 
-## Web installer (any computer with Chrome or Edge, prototype)
+## Web installer (any computer with Chrome or Edge)
 
-A web page that does the USB setup from the browser, with nothing to download: see [web-installer/](web-installer/README.md). It is meant to replace the Windows-only installer below once it has been tried on real devices.
+Open https://eviandalestudios.github.io/mustache-os/ in Chrome or Edge, plug the player in and click Install. Nothing to download. It has been tried on a Samsung Galaxy Tab A7 Lite so far. Code and notes: [web-installer/](web-installer/README.md).
 
 ## One-click PC setup (Windows)
 

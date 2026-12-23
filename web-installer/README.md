@@ -5,8 +5,9 @@ A single web page that sets up a player over USB, straight from Chrome or Edge. 
 with nothing to download. It works wherever the browser has WebUSB: Windows, Mac, Chromebook, Linux
 and Android phones (with a USB-C cable to the player). Firefox and Safari do not have WebUSB.
 
-**Status: prototype.** The setup steps are tested against a fake player (`npm test`) and the page
-runs end to end against a simulated tablet (`node test/e2e/run.mjs`, needs Playwright), but it is still being proven on real devices.
+**Status: early.** It has set up one real device, a Samsung Galaxy Tab A7 Lite, from Chrome on
+Windows (2026-12-22). The setup steps are also tested against a fake player (`npm test`) and the page
+runs end to end against a simulated tablet (`node test/e2e/run.mjs`, needs Playwright).
 
 ## Try it on your computer
 
@@ -28,6 +29,9 @@ browsers refuse to read GitHub's release downloads from another site. The workfl
 `.github/workflows/web-installer.yml` publishes `dist\` to GitHub Pages and rebuilds it on every release.
 
 ## Things to know
+
+- If the player never shows "Allow USB debugging?", turn USB debugging off and on again in its
+  Developer options. A Galaxy Tab A7 Lite needed this after an earlier attempt was left unanswered.
 
 - If another program on the computer is already talking to the player (Android Studio, a running
   `adb` server), the browser cannot open it. Close it or run `adb kill-server`.

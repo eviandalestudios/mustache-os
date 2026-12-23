@@ -38,7 +38,7 @@ try {
     await page.clock.runFor(5000);
     await page.clock.runFor(100000);
     await page.waitForSelector("#log .fail", { timeout: 5000 });
-    check((await page.locator("#log .fail").innerText()).includes("did not answer"), "silent tablet: clear message");
+    check((await page.locator("#log .fail").innerText()).includes("off and on again"), "silent tablet: clear message");
     check(await page.locator("#install").isEnabled(), "silent tablet: Try again is available");
     await browser.close();
 } finally {
