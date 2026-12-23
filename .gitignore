@@ -3,6 +3,7 @@
 /app/build
 /link/build
 /parent/build
+/tools/test-music/build
 /local.properties
 /.idea
 *.iml
