@@ -12,12 +12,14 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.text.buildSpannedString
 import androidx.core.text.color
+import com.eviandalestudios.mustache.link.Block
 
 /**
  * The HOME screen. Two concepts, switchable from AdminActivity:
@@ -87,7 +89,10 @@ class KioskActivity : AppCompatActivity() {
             enterLockTask()
             Kiosk.applyPolicy(this)
         }
-        if (prefs.mode == Prefs.Mode.PASSTHROUGH && Kiosk.isSpotifyInstalled(this) && shouldBounce()) {
+        GuardService.sync(this)
+        Controls.onChange = { render() }
+        if (prefs.mode == Prefs.Mode.PASSTHROUGH && Kiosk.isSpotifyInstalled(this) &&
+            Controls.block(this, prefs.targetPackage) == null && shouldBounce()) {
             launchSpotify()
         }
         render()
@@ -97,6 +102,11 @@ class KioskActivity : AppCompatActivity() {
             askedForPin = true
             window.decorView.post { pins.setNew { render() } }
         }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Controls.onChange = null
     }
 
     override fun onDestroy() {
@@ -129,13 +139,19 @@ class KioskActivity : AppCompatActivity() {
     private fun render() {
         val owner = Kiosk.isOwner(this)
         val spotify = Kiosk.isSpotifyInstalled(this)
+        val targetBlock = Controls.block(this, prefs.targetPackage)
         findViewById<View>(R.id.shell).visibility =
-            if (prefs.mode == Prefs.Mode.SHELL || !spotify || parked) View.VISIBLE else View.INVISIBLE
+            if (prefs.mode == Prefs.Mode.SHELL || !spotify || parked || targetBlock != null) View.VISIBLE else View.INVISIBLE
         // Play tile: green when the music app is there, dimmed with an amber label when not.
         val tile = findViewById<View>(R.id.tile_spotify)
         val glyph = findViewById<ImageView>(R.id.tile_glyph)
         val label = findViewById<TextView>(R.id.tile_label)
-        if (spotify) {
+        tile.visibility = if (targetBlock == Block.NOT_ALLOWED) View.GONE else View.VISIBLE
+        if (spotify && targetBlock != null) {
+            tile.setBackgroundResource(R.drawable.bg_tile_dim)
+            glyph.imageTintList = ColorStateList.valueOf(getColor(R.color.mo_text_dim))
+            label.text = Controls.blockText(this, targetBlock); label.setTextColor(getColor(R.color.mo_text_2))
+        } else if (spotify) {
             tile.setBackgroundResource(R.drawable.bg_tile)
             glyph.imageTintList = ColorStateList.valueOf(getColor(R.color.mo_on_play))
             label.text = "Tap to listen"; label.setTextColor(getColor(R.color.mo_on_play))
@@ -144,8 +160,13 @@ class KioskActivity : AppCompatActivity() {
             glyph.imageTintList = ColorStateList.valueOf(getColor(R.color.mo_text_dim))
             label.text = "Music app not installed"; label.setTextColor(getColor(R.color.mo_warn))
         }
-        val twirl = Kiosk.isTwirlInstalled(this)
-        val yoto = Kiosk.isYotoInstalled(this)
+        val twirlBlock = Controls.block(this, Kiosk.TWIRL)
+        val yotoBlock = Controls.block(this, Kiosk.YOTO)
+        val twirl = Kiosk.isTwirlInstalled(this) && twirlBlock != Block.NOT_ALLOWED
+        val yoto = Kiosk.isYotoInstalled(this) && yotoBlock != Block.NOT_ALLOWED
+        findViewById<View>(R.id.tile_twirl).alpha = if (twirlBlock == null) 1f else 0.4f
+        findViewById<View>(R.id.tile_yoto).alpha = if (yotoBlock == null) 1f else 0.4f
+        renderMoreApps()
         findViewById<View>(R.id.tile_twirl).visibility = if (twirl) View.VISIBLE else View.GONE
         // Second-row tiles share the row; either fills it alone, the row goes when both are absent.
         val yotoTile = findViewById<View>(R.id.tile_yoto)
@@ -169,12 +190,41 @@ class KioskActivity : AppCompatActivity() {
             if (yoto) append(" · yoto ok")
             append(" · ")
             append(prefs.mode.name.lowercase())
+            if (Controls.phones(this@KioskActivity).isNotEmpty()) append(" · parent phone")
             if (parked) append(" · parked")
             if (Kiosk.setupActive(this@KioskActivity)) {
                 append(" · ")
                 color(AMBER) { append("SETUP MODE") }
             }
         }
+    }
+
+    /** Apps a parent added from the phone: one row that scrolls sideways, however many there are. */
+    private fun renderMoreApps() {
+        val row = findViewById<LinearLayout>(R.id.more_apps)
+        row.removeAllViews()
+        for (pkg in Controls.extraApps(this)) {
+            val info = runCatching { packageManager.getApplicationInfo(pkg, 0) }.getOrNull() ?: continue
+            val tile = layoutInflater.inflate(R.layout.tile_app, row, false)
+            tile.findViewById<ImageView>(R.id.app_icon).setImageDrawable(info.loadIcon(packageManager))
+            tile.findViewById<TextView>(R.id.app_label).text = info.loadLabel(packageManager)
+            tile.alpha = if (Controls.block(this, pkg) == null) 1f else 0.4f
+            tile.setOnClickListener { open(pkg, packageManager.getLaunchIntentForPackage(pkg)) }
+            row.addView(tile)
+        }
+        findViewById<View>(R.id.row_more).visibility = if (row.childCount > 0) View.VISIBLE else View.GONE
+    }
+
+    /** Every app start from the home screen comes through here, so the parent's rules can't be missed. */
+    private fun open(pkg: String, intent: Intent?) {
+        val block = Controls.block(this, pkg)
+        if (block != null) {
+            Toast.makeText(this, Controls.blockText(this, block), Toast.LENGTH_SHORT).show(); return
+        }
+        if (intent == null) return
+        Controls.opening(this, pkg)
+        runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { android.util.Log.w(AdminReceiver.TAG, "open $pkg: ${it.message}") }
     }
 
     private fun enterLockTask() {
@@ -193,18 +243,12 @@ class KioskActivity : AppCompatActivity() {
         if (i == null) {
             Toast.makeText(this, "Spotify is not installed", Toast.LENGTH_SHORT).show(); return
         }
-        startActivity(i)
+        open(prefs.targetPackage, i)
     }
 
-    private fun launchTwirl() {
-        val i = Kiosk.twirlLaunchIntent(this) ?: return
-        runCatching { startActivity(i) }.onFailure { android.util.Log.w(AdminReceiver.TAG, "twirl: ${it.message}") }
-    }
+    private fun launchTwirl() = open(Kiosk.TWIRL, Kiosk.twirlLaunchIntent(this))
 
-    private fun launchYoto() {
-        val i = Kiosk.yotoLaunchIntent(this) ?: return
-        runCatching { startActivity(i) }.onFailure { android.util.Log.w(AdminReceiver.TAG, "yoto: ${it.message}") }
-    }
+    private fun launchYoto() = open(Kiosk.YOTO, Kiosk.yotoLaunchIntent(this))
 
     /** A USB MIDI instrument (audio class, MIDI streaming subclass) came: Twirl takes it from there */
     private val usbAttached = object : BroadcastReceiver() {

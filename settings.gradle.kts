@@ -6,4 +6,6 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "SpotKiosk"
-include(":app")
+include(":app")      // Mustache OS, on the player
+include(":parent")   // Mustache Parent, on the grown-up's phone
+include(":link")     // shared by both

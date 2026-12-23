@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Maintenance > Parent phone -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/mo_bg"
+    android:fillViewport="true">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/unbounded"
+                android:fontVariationSettings="'wght' 700"
+                android:text="Parent phone"
+                android:textColor="@color/mo_text"
+                android:textSize="13sp" />
+            <Button
+                android:id="@+id/btn_done"
+                android:layout_width="wrap_content"
+                android:layout_height="24dp"
+                android:background="@drawable/bg_pill"
+                android:fontFamily="@font/atkinson_bold"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:stateListAnimator="@null"
+                android:text="Done"
+                android:textAllCaps="false"
+                android:textColor="@color/mo_text_2"
+                android:textSize="9sp" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/pair_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:fontFamily="@font/atkinson_regular"
+            android:lineSpacingExtra="2dp"
+            android:textColor="@color/mo_text"
+            android:textSize="12sp" />
+        <ImageView
+            android:id="@+id/qr"
+            android:layout_width="250dp"
+            android:layout_height="250dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="12dp"
+            android:contentDescription="Pairing code" />
+        <TextView
+            android:id="@+id/phones_title"
+            style="@style/AdminSection"
+            android:text="Phones that control this player" />
+        <LinearLayout
+            android:id="@+id/phones"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </LinearLayout>
+</ScrollView>

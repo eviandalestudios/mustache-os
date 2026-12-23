@@ -1,0 +1,36 @@
+# Builds Mustache OS and Mustache Parent and tries them together: one emulator is the player,
+# one is the grown-up's phone. Throwaway keys only.
+name: Parent app
+
+on:
+  pull_request:
+    paths: ["app/**", "link/**", "parent/**", "*.gradle.kts", "gradle/**", "tools/parent-test.py", ".github/workflows/parent.yml"]
+  push:
+    branches: [main]
+    paths: ["app/**", "link/**", "parent/**", "*.gradle.kts", "gradle/**", "tools/parent-test.py", ".github/workflows/parent.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parent-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: chmod +x gradlew && ./gradlew :link:test :app:assembleDebug :parent:assembleDebug
+      - uses: actions/upload-artifact@v7
+        with:
+          name: parent-apks
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            parent/build/outputs/apk/debug/parent-debug.apk

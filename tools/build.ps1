@@ -3,13 +3,13 @@
 #
 # Usage: .\tools\build.ps1 [gradle args...]      (default: assembleDebug)
 # Every argument is forwarded to gradlew.bat verbatim, e.g.
-#   .\tools\build.ps1 "-PversionCode=123" assembleRelease
+#   .\tools\build.ps1 "-PversionCode=123" :app:assembleRelease
 # Exits with gradle's exit code.
 
 $ErrorActionPreference = "Stop"
 $gradleArgs = @()
 if ($args.Count -gt 0) { $gradleArgs = @($args | ForEach-Object { "$_" }) }
-if ($gradleArgs.Count -eq 0) { $gradleArgs = @("assembleDebug") }
+if ($gradleArgs.Count -eq 0) { $gradleArgs = @(":app:assembleDebug") }
 
 $candidates = @(
     "$env:ProgramFiles\Android\Android Studio\jbr",

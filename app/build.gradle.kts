@@ -1,5 +1,6 @@
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 // CI / tools pass -PversionCode=N so every sideloaded build upgrades in place.
@@ -55,6 +56,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":link"))
+    implementation("com.google.zxing:core:3.5.4") // draws the pairing QR code
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
 }

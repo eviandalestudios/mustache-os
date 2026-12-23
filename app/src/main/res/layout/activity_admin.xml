@@ -126,6 +126,13 @@
                 <TextView style="@style/AdminRowHint" android:text="The 6-digit code for this screen." />
             </LinearLayout>
         </LinearLayout>
+        <LinearLayout android:id="@+id/row_parent" style="@style/AdminRow">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/title_parent" style="@style/AdminRowTitle" android:text="Parent phone" />
+                <TextView style="@style/AdminRowHint" android:text="Set apps, time limits and bedtime from your phone." />
+            </LinearLayout>
+            <TextView android:id="@+id/val_parent" style="@style/AdminRowValue" />
+        </LinearLayout>
         <TextView style="@style/AdminSection" android:text="Phone settings" />
         <LinearLayout android:id="@+id/row_settings" style="@style/AdminRow">
             <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">

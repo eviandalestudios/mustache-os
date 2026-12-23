@@ -44,7 +44,15 @@ object Kiosk {
     /** Packages that may run while we're in lock-task mode. Settings is NOT here: it is
      *  allow-listed only for the moment the kiosk itself opens it (see setSettingsAllowed),
      *  otherwise the gear on the SystemUI volume popup is a way out into Settings. */
-    fun allowedPackages(ctx: Context) = arrayOf(ctx.packageName, target(ctx), TWIRL, YOTO)
+    fun allowedPackages(ctx: Context) = (listOf(ctx.packageName) + Controls.usableApps(ctx)).toTypedArray()
+
+    /** The apps a player has without a parent phone saying otherwise. */
+    fun defaultApps(ctx: Context) = setOf(target(ctx), TWIRL, YOTO)
+
+    /** Put the current allow-list in force (the parent's rules or the clock changed it). */
+    fun refreshLockTask(ctx: Context) {
+        dpm(ctx).setLockTaskPackages(AdminReceiver.component(ctx), lockTaskPackages(ctx, settings = false))
+    }
 
     private fun lockTaskPackages(ctx: Context, settings: Boolean): Array<String> {
         var list = allowedPackages(ctx).toList()
@@ -230,7 +238,8 @@ object Kiosk {
         val a11y = ctx.getSystemService(AccessibilityManager::class.java)
         val homes = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
             .map { it.activityInfo.packageName }
-        val keep = allowedPackages(ctx).toSet() + PLAY_STORE + GMS + GSF + homes +
+        // An app a parent switched off is suspended, not hidden: hiding can sign it out.
+        val keep = Controls.knownApps(ctx) + ctx.packageName + PLAY_STORE + GMS + GSF + homes +
             imm.enabledInputMethodList.map { it.packageName } +
             a11y.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
                 .map { it.resolveInfo.serviceInfo.packageName } +
@@ -342,6 +351,7 @@ object Kiosk {
         Manifest.permission.ACCESS_COARSE_LOCATION,
         "android.permission.BLUETOOTH_SCAN",
         "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_ADVERTISE", // the parent phone over Bluetooth
         "android.permission.NEARBY_WIFI_DEVICES"
     )
 
@@ -410,6 +420,7 @@ object Kiosk {
     fun relinquish(ctx: Context) {
         if (!isOwner(ctx)) return
         val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
+        Controls.clear(ctx)
         (ALWAYS_RESTRICTIONS + CLEARED_RESTRICTIONS + INSTALL_RESTRICTIONS + UserManager.DISALLOW_DEBUGGING_FEATURES)
             .distinct().forEach { dpm.clearUserRestriction(admin, it) }
         dpm.setLockTaskFeatures(admin, 0)

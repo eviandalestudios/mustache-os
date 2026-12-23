@@ -17,8 +17,18 @@
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
         android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+
+    <!-- Parent phone: talks to the Mustache Parent app on the home Wi-Fi and keeps the time (GuardService) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <application
+        android:name=".KioskApp"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.SpotKiosk"
@@ -64,6 +74,20 @@
             android:exported="false"
             android:lockTaskMode="if_whitelisted"
             android:screenOrientation="portrait" />
+
+        <!-- Maintenance > Parent phone: pairing QR code and the list of paired phones -->
+        <activity
+            android:name=".ParentPhoneActivity"
+            android:exported="false"
+            android:lockTaskMode="if_whitelisted"
+            android:screenOrientation="portrait" />
+        <service
+            android:name=".GuardService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
+        <receiver
+            android:name=".GuardReceiver"
+            android:exported="false" />
 
         <!-- Device-owner admin receiver. Target of `dpm set-device-owner`. -->
         <receiver

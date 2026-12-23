@@ -8,6 +8,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.eviandalestudios.mustache.link.LogEvent
 
 /** PIN-gated maintenance screen. Still inside lock task; only our allow-list can be reached from here. */
 class AdminActivity : AppCompatActivity() {
@@ -30,6 +31,8 @@ class AdminActivity : AppCompatActivity() {
         statusSummary = findViewById(R.id.status_summary)
 
         findViewById<View>(R.id.btn_done).setOnClickListener { finish() }
+        if (savedInstanceState == null) Controls.log(this, LogEvent.Kind.MAINTENANCE)
+        row(R.id.row_parent) { startActivity(Intent(this, ParentPhoneActivity::class.java)) }
 
         // Apps
         row(R.id.row_setup) {
@@ -157,6 +160,8 @@ class AdminActivity : AppCompatActivity() {
             if (prefs.mode == Prefs.Mode.SHELL) "HOME SCREEN" else "OPEN APP",
             R.color.mo_play)
         text(R.id.val_find, if (prefs.findMyPlayer) "ON" else "OFF", R.color.mo_text_2)
+        val phones = Controls.phones(this).size
+        text(R.id.val_parent, if (phones == 0) "NONE" else "$phones", R.color.mo_text_2)
         val adbLocked = Kiosk.isAdbLocked(this)
         text(R.id.val_adb, if (adbLocked) "OFF" else "ON", R.color.mo_text_2)
         text(R.id.val_details, if (info.visibility == View.VISIBLE) "HIDE" else "SHOW", R.color.mo_text_2)

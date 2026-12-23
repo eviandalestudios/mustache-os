@@ -3,6 +3,7 @@ package com.uskali.spotkiosk
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.eviandalestudios.mustache.link.LogEvent
 
 /**
  * BOOT_COMPLETED: HOME role already brings us up; this resets transient state and re-applies
@@ -21,11 +22,13 @@ class BootReceiver : BroadcastReceiver() {
                     SettingsAccess.endWindow(app)
                     PinStore.onBoot(app)
                     Kiosk.setSetupMode(app, false) // also clears the policy stamp and re-applies
+                    Controls.log(app, LogEvent.Kind.STARTED)
                 } else {
                     Prefs(app).policyStamp = null
                     Kiosk.applyPolicy(app)
                     Kiosk.launchHome(app)
                 }
+                GuardService.sync(app)
             } finally {
                 pending.finish()
             }
