@@ -14,9 +14,10 @@ import com.eviandalestudios.mustache.link.Request
 import com.eviandalestudios.mustache.link.Rules
 import com.eviandalestudios.mustache.link.SERVICE_TYPE
 import java.io.IOException
-import kotlin.coroutines.resume
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -82,8 +83,9 @@ class PlayerLink(private val ctx: Context) {
         null
     }
 
-    private suspend fun discover(playerId: String): Pair<String, Int>? = suspendCancellableCoroutine { cont ->
+    private suspend fun discover(playerId: String): Pair<String, Int>? {
         val nsd = ctx.getSystemService(NsdManager::class.java)
+        val found = CompletableDeferred<Pair<String, Int>?>()
         val listener = object : NsdManager.DiscoveryListener {
             override fun onServiceFound(s: NsdServiceInfo) {
                 if (!s.serviceName.startsWith("MustacheOS-$playerId")) return
@@ -91,20 +93,25 @@ class PlayerLink(private val ctx: Context) {
                 nsd.resolveService(s, object : NsdManager.ResolveListener {
                     override fun onResolveFailed(s: NsdServiceInfo, e: Int) {}
                     override fun onServiceResolved(s: NsdServiceInfo) {
-                        val host = s.host?.hostAddress ?: return
-                        if (cont.isActive) cont.resume(host to s.port)
+                        found.complete((s.host?.hostAddress ?: return) to s.port)
                     }
                 })
             }
             override fun onServiceLost(s: NsdServiceInfo) {}
             override fun onDiscoveryStarted(t: String) {}
             override fun onDiscoveryStopped(t: String) {}
-            override fun onStartDiscoveryFailed(t: String, e: Int) { if (cont.isActive) cont.resume(null) }
+            override fun onStartDiscoveryFailed(t: String, e: Int) { found.complete(null) }
             override fun onStopDiscoveryFailed(t: String, e: Int) {}
         }
-        runCatching { nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }
-            .onFailure { if (cont.isActive) cont.resume(null) }
-        cont.invokeOnCancellation { runCatching { nsd.stopServiceDiscovery(listener) } }
+        return try {
+            nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+            found.await()
+        } catch (_: RuntimeException) {
+            currentCoroutineContext().ensureActive()
+            null
+        } finally {
+            runCatching { nsd.stopServiceDiscovery(listener) }
+        }
     }
 
     private companion object { const val NEVER = -1_000_000L }

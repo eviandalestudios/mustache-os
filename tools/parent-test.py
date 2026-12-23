@@ -127,6 +127,16 @@ def parent_page():
     time.sleep(1)
 
 
+def online(on):
+    """Newer emulators share a Wi-Fi, so without the forward the phone can still reach the player."""
+    if on:
+        forward()
+    else:
+        adb(PLAYER, "forward", "--remove-all")
+    for net in ("wifi", "data"):
+        sh(PLAYER, "svc", net, "enable" if on else "disable")
+
+
 def forward():
     adb(PLAYER, "forward", f"tcp:{PORT}", f"tcp:{PORT}")
 
@@ -199,7 +209,10 @@ tap(PLAYER, rid="tile_yoto"); time.sleep(3)
 assert not playing(); find(PLAYER, rid="tile_yoto"); print("ok: a paused app doesn't open")
 
 # ---- The player follows the rules after a restart, without the phone ----
-adb(PLAYER, "forward", "--remove-all")
+addresses = re.findall(r"inet (10\.[\d.]+|192\.[\d.]+)", sh(PLAYER, "ip", "-4", "addr"))
+print("player addresses:", addresses, "reached straight from the phone:",
+      [a for a in addresses if "yes" in sh(PHONE, f"nc -z -w 2 {a} {PORT} && echo yes")])
+online(False)
 sh(PLAYER, "reboot"); time.sleep(8)
 adb(PLAYER, "wait-for-device")
 until("player restarted", lambda: sh(PLAYER, "getprop", "sys.boot_completed").strip() == "1", 240)
@@ -210,7 +223,7 @@ assert suspended(MUSIC); print("ok: still paused after a restart")
 # ---- Changes made while out of reach arrive later ----
 find(PHONE, "Out of reach")
 tap(PHONE, "Let it play again"); find(PHONE, "changes are kept here"); shot(PHONE, "6-waiting")
-forward()
+online(True)
 until("the waiting change arrives", lambda: not suspended(MUSIC), 60)
 
 # ---- Bedtime, with the screen off ----
@@ -245,13 +258,13 @@ if BLUETOOTH:
         sh(PHONE, "pm", "grant", PARENT, "android.permission." + p)
     tap(PHONE, "^This player$", scroll=True); tap(PHONE, "^Bluetooth$")
     time.sleep(8); shot(PHONE, "11-bluetooth"); to_home()
-    adb(PLAYER, "forward", "--remove-all")
+    online(False)
     find(PHONE, "Connected with Bluetooth", timeout=90); shot(PHONE, "12-over-bluetooth")
     tap(PHONE, "Pause the player now")
     until("pause over Bluetooth", lambda: suspended(MUSIC), 60)
     tap(PHONE, "Let it play again")
     until("and play again", lambda: not suspended(MUSIC), 60)
-    forward()
+    online(True)
 
 # ---- Remove ----
 tap(PHONE, "^This player$", scroll=True); tap(PHONE, "Remove this player", scroll=True); tap(PHONE, "^Remove$")
