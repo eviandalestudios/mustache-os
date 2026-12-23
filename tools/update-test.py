@@ -113,6 +113,9 @@ def open_maintenance():
     adb("shell", "input", "swipe", x, y, x, y, "1200")
     find("Maintenance", rid="pin_title")
     pin()
+    # Android 9 players get "About this player" once.
+    if find("^(Maintenance|Got it)$").get("text").lower() == "got it":
+        tap(find("^Got it$"))
     find(rid="row_update", scroll=True)
 
 
