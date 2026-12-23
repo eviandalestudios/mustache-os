@@ -11,14 +11,16 @@ def nodes():
     except Exception: return []
 said = lambda n: n.get("text") or n.get("content-desc") or ""
 def seen(): return [said(n) for n in nodes() if said(n)]
-def find(text=None, rid=None, t=30, scroll=False):
+def find(text=None, rid=None, t=30, scroll=False, must=False):
     end = time.time() + t
     while time.time() < end:
         for n in nodes():
             if (text is None or re.search(text, said(n), re.I)) and (rid is None or n.get("resource-id").endswith("/"+rid)): return n
         if scroll: sh("input swipe 300 900 300 500 300")
         time.sleep(.5)
-    print("NOT FOUND", text, rid, seen()); return None
+    print("NOT FOUND", text, rid, seen())
+    if must: sys.exit(1)
+    return None
 def tap(*a, **k):
     n = find(*a, **k)
     if n is None: return False
@@ -37,7 +39,7 @@ def state():
 def maintenance():
     sh("input keyevent HOME"); time.sleep(2); n = find(rid="status")
     a = list(map(int, re.findall(r"\d+", n.get("bounds")))); x, y = (a[0]+a[2])//2, (a[1]+a[3])//2
-    sh(f"input swipe {x} {y} {x} {y} 1200"); find("Maintenance", rid="pin_title"); pin()
+    sh(f"input swipe {x} {y} {x} {y} 1200"); find("Maintenance", rid="pin_title", must=True); pin()
 def atm(n=25):
     return [l[6:260] for l in adb("logcat","-d").splitlines() if re.search(r"SpotKiosk|START u0|LockTask|Lock Task|lock task|AdbDebugging|WifiDebugging|AdbService|UsbDebugging|Displayed", l)][-n:]
 def wireless(name):
@@ -49,7 +51,7 @@ def wireless(name):
     print("  allowed:", tap("^Allow$", t=4)); time.sleep(4); print("  end", state())
     sh("settings put global adb_wifi_enabled 0"); time.sleep(2)
 def row(rid):
-    maintenance(); n = find(rid=rid, scroll=True); time.sleep(1.5); adb("logcat", "-c")
+    maintenance(); n = find(rid=rid, scroll=True, must=True); time.sleep(1.5); adb("logcat", "-c")
     print("== tap", rid, said(n) if n is not None else None, state()["lock"]); shot("before-" + rid); tap(rid=rid)
     for w in (0, 2, 4): time.sleep(w and 2); print("  +%ds" % w, state())
     for l in atm(): print("   ", l)
@@ -68,7 +70,17 @@ for _ in range(30):
     if "Success" in o: break
     time.sleep(3)
 print(o); print("wifi", sh("cmd wifi status")[:300])
-sh(f"am start -n {OS}/.KioskActivity"); find("Pick 6 digits", t=90); pin(); find("Enter the same"); pin()
+sh(f"am start -n {OS}/.KioskActivity"); find("Pick 6 digits", t=90); time.sleep(20)
+for _ in range(4):  # 0.2.1 loses the first question when the screen restarts
+    sh("input keyevent HOME"); time.sleep(2)
+    if find("Pick 6 digits", t=3) is None:
+        n = find(rid="status", must=True); a = list(map(int, re.findall(r"\d+", n.get("bounds"))))
+        x, y = (a[0]+a[2])//2, (a[1]+a[3])//2; sh(f"input swipe {x} {y} {x} {y} 1200")
+    if find("Pick 6 digits", t=8) is None: continue
+    pin()
+    if find("Enter the same", t=8) is None: continue
+    pin(); time.sleep(3); break
+print("PIN set:", seen()[:12])
 print(adb("root")); time.sleep(5); adb("wait-for-device")
 usb("locked")
 row("title_settings"); wireless("settings"); usb("settings")
