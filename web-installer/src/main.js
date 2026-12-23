@@ -24,11 +24,27 @@ function line(cls, text) {
     return li;
 }
 
+// Everything the installer does is also kept as plain text, so a stall can be reported.
+const trace = [];
+function note(text) {
+    trace.push(`${new Date().toISOString().slice(11, 19)} ${text}`);
+    $("details-text").textContent = trace.join("\n");
+}
+
+/** Rejects with a SetupError if `promise` takes longer than `seconds`. */
+function within(promise, seconds, message) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new SetupError(message, `Timed out after ${seconds} s`)), seconds * 1000);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 let progressLine = null;
 const ui = {
-    step(title) { progressLine = null; line("step", title); },
-    ok(text) { progressLine = null; line("ok", text); },
-    warn(text) { line("warn", text); },
+    step(title) { progressLine = null; note(`== ${title}`); line("step", title); },
+    ok(text) { progressLine = null; note(`ok: ${text}`); line("ok", text); },
+    warn(text) { note(`warn: ${text}`); line("warn", text); },
     progress(fraction) {
         const text = `${Math.round(fraction * 100)}%`;
         if (progressLine) progressLine.textContent = text;
@@ -38,10 +54,8 @@ const ui = {
 
 function fail(message, detail) {
     line("fail", message);
-    if (detail) {
-        details.hidden = false;
-        $("details-text").textContent = detail;
-    }
+    note(`STOPPED: ${message}`);
+    if (detail) note(detail);
     button.disabled = false;
     button.textContent = "Try again";
 }
@@ -54,7 +68,18 @@ async function fetchApk() {
 
 function wrap(adb) {
     return {
-        shell: (cmd) => adb.subprocess.noneProtocol.spawnWaitText(cmd),
+        async shell(cmd) {
+            note(`$ ${cmd}`);
+            const seconds = cmd.startsWith("pm install") ? 300 : 60;
+            const out = await within(
+                adb.subprocess.noneProtocol.spawnWaitText(cmd),
+                seconds,
+                "The player stopped answering. Unplug it, plug it back in and try again.",
+            );
+            const text = out.trim();
+            if (text) note(text.length > 1500 ? `${text.slice(0, 1500)}\n[... ${text.length - 1500} more characters]` : text);
+            return out;
+        },
         async push(path, bytes, onProgress) {
             let offset = 0;
             const file = new ReadableStream({
@@ -79,19 +104,36 @@ function wrap(adb) {
 async function run() {
     button.disabled = true;
     log.replaceChildren();
-    details.hidden = true;
+    trace.length = 0;
+    details.hidden = false;
     $("done").hidden = true;
+    note(navigator.userAgent);
 
     const manager = AdbDaemonWebUsbDeviceManager.BROWSER;
     let adb;
+    let usb;
+    let unplugged;
+    const onDisconnect = (event) => {
+        note(`USB disconnect: ${event.device?.productName ?? "unknown device"}`);
+        if (usb && event.device === usb.raw) unplugged?.();
+    };
+    navigator.usb.addEventListener("disconnect", onDisconnect);
+    // Rejects when the player drops off USB. Samsung tablets do this once when their USB mode changes.
+    const stayedPlugged = new Promise((_, reject) => {
+        unplugged = () => reject(new SetupError(
+            "The player disconnected from USB. Tablets often do this once, right after you answer a question on their screen. Leave the cable in, wait a few seconds and click Try again.",
+        ));
+    });
+    stayedPlugged.catch(() => {});
     try {
         ui.step("Finding the player");
-        const usb = await manager.requestDevice();
+        usb = await manager.requestDevice();
         if (!usb) {
             fail("No player was chosen. Plug it in, make sure USB debugging is on, and pick it from the list. If the list is empty, try another cable: some only charge.");
             return;
         }
         ui.ok(usb.name || usb.serial);
+        note(`USB ${usb.raw.vendorId.toString(16)}:${usb.raw.productId.toString(16)} serial ${usb.serial}`);
 
         let connection;
         try {
@@ -107,13 +149,21 @@ async function run() {
         }
 
         ui.step("Asking the player for permission");
-        const waiting = line("warn", "Look at the player: tick 'Always allow from this computer' and tap Allow.");
-        const transport = await AdbDaemonTransport.authenticate({
-            serial: usb.serial,
-            connection,
-            credentialStore: new AdbWebCredentialStore("Mustache OS installer"),
-        });
+        const waiting = line("warn", "Look at the player. If it asks 'Allow USB debugging?', tick 'Always allow from this computer' and tap Allow. (A question about access to the tablet's data is a different one and does not count.)");
+        const transport = await within(
+            Promise.race([
+                AdbDaemonTransport.authenticate({
+                    serial: usb.serial,
+                    connection,
+                    credentialStore: new AdbWebCredentialStore("MustacheOS"),
+                }),
+                stayedPlugged,
+            ]),
+            90,
+            "The player did not answer. If you already tapped Allow on 'Allow USB debugging?', click Try again: the player remembers the answer. If you never saw that question, unplug the player, plug it back in and click Try again.",
+        );
         waiting.remove();
+        note(`banner: ${JSON.stringify(transport.banner)}`);
         adb = new Adb(transport);
         ui.ok("Connected.");
 
@@ -121,7 +171,7 @@ async function run() {
         const apk = await fetchApk();
         ui.ok(`${(apk.length / 1048576).toFixed(1)} MB`);
 
-        await provision(wrap(adb), apk, ui);
+        await Promise.race([provision(wrap(adb), apk, ui), stayedPlugged]);
 
         $("done").hidden = false;
         $("done").scrollIntoView({ block: "nearest" });
@@ -131,9 +181,21 @@ async function run() {
         if (e instanceof SetupError) fail(e.message, e.detail);
         else fail("Setup stopped unexpectedly. Unplug the player, plug it back in and try again.", String(e && e.stack ? e.stack : e));
     } finally {
-        try { await adb?.close(); } catch { /* already gone */ }
+        navigator.usb.removeEventListener("disconnect", onDisconnect);
+        // Let go of the player so "Try again" can open it. Never wait on a dead connection.
+        const letGo = (async () => {
+            try { await adb?.close(); } catch { /* already gone */ }
+            try { await usb?.raw.close(); } catch { /* already gone */ }
+        })();
+        await Promise.race([letGo, new Promise((r) => setTimeout(r, 3000))]);
     }
 }
+
+$("copy").addEventListener("click", async () => {
+    await navigator.clipboard.writeText(trace.join("\n"));
+    $("copy").textContent = "Copied";
+    setTimeout(() => { $("copy").textContent = "Copy"; }, 1500);
+});
 
 if (!AdbDaemonWebUsbDeviceManager.BROWSER) {
     $("unsupported").hidden = false;
