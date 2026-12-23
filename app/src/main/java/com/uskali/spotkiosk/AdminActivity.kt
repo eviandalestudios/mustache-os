@@ -53,6 +53,10 @@ class AdminActivity : AppCompatActivity() {
             else startActivity(i)
         }
         row(R.id.row_target) { chooseTarget() }
+        row(R.id.row_update) {
+            val s = Updater.state
+            if (s is Updater.State.Available) offerUpdate(s.release) else Updater.check()
+        }
 
         // Home screen
         row(R.id.row_mode) {
@@ -120,10 +124,16 @@ class AdminActivity : AppCompatActivity() {
             runCatching { startLockTask() }
         }
         refresh()
+        Updater.listener = { s ->
+            showUpdate(s)
+            if (s is Updater.State.Available) offerUpdate(s.release)
+        }
+        showUpdate(Updater.state)
     }
 
     override fun onStop() {
         super.onStop()
+        Updater.listener = null
         // Never leave an unlocked maintenance screen sitting in the back stack.
         if (!isChangingConfigurations) finish()
     }
@@ -182,6 +192,26 @@ class AdminActivity : AppCompatActivity() {
         setupWarning.visibility = if (setupMs > 0) View.VISIBLE else View.GONE
         showDeviceNotes()
     }
+
+    private fun showUpdate(s: Updater.State) {
+        findViewById<TextView>(R.id.hint_update).text = when (s) {
+            Updater.State.Idle -> "Checks for a new version over Wi-Fi."
+            Updater.State.Checking -> "Checking..."
+            Updater.State.UpToDate -> "This is the latest version."
+            is Updater.State.Available -> "Version ${s.release.version} is ready to install."
+            is Updater.State.Downloading -> "Downloading: ${s.percent}%"
+            Updater.State.Installing -> "Installing. The home screen comes back by itself."
+            is Updater.State.Failed -> s.message
+        }
+        text(R.id.val_update, BuildConfig.VERSION_NAME,
+            if (s is Updater.State.Available || s is Updater.State.Failed) R.color.mo_warn else R.color.mo_text_2)
+    }
+
+    private fun offerUpdate(release: Release) = confirm(
+        "Update to ${release.version}?",
+        "This player has ${BuildConfig.VERSION_NAME}. The PIN, settings and apps stay as they are. The screen goes black for a moment, then the home screen comes back.",
+        "Update"
+    ) { Updater.install(this, release) }
 
     private fun text(id: Int, value: String, color: Int) =
         findViewById<TextView>(id).apply { text = value; setTextColor(getColor(color)) }
