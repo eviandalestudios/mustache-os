@@ -14,12 +14,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,7 +51,7 @@ private fun face(res: Int, vararg weights: Int) = FontFamily(weights.map {
 val Display = face(R.font.rokkitt, 700, 800)
 val Sans = face(R.font.libre_franklin, 400, 600)
 
-private val body = TextStyle(fontFamily = Sans, fontSize = 16.sp, lineHeight = 24.sp, color = Ink)
+private val body = TextStyle(fontFamily = Sans, fontSize = 16.sp, lineHeight = 24.sp)
 
 @Composable
 fun ParentTheme(content: @Composable () -> Unit) = MaterialTheme(
@@ -62,11 +64,11 @@ fun ParentTheme(content: @Composable () -> Unit) = MaterialTheme(
         headlineSmall = TextStyle(fontFamily = Display, fontWeight = FontWeight(700), fontSize = 24.sp, lineHeight = 28.sp),
         titleMedium = body.copy(fontWeight = FontWeight(600)),
         bodyLarge = body, bodyMedium = body.copy(fontSize = 14.sp, lineHeight = 21.sp),
-        labelLarge = body.copy(fontWeight = FontWeight(600), color = Color.Unspecified),
+        labelLarge = body.copy(fontWeight = FontWeight(600)),
         labelSmall = body.copy(fontWeight = FontWeight(600), fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 1.4.sp),
     ),
-    content = content,
-)
+    // No colors in the text styles: they would win over a button's own.
+) { CompositionLocalProvider(LocalContentColor provides Ink, content = content) }
 
 @Composable
 fun Label(text: String, modifier: Modifier = Modifier) =

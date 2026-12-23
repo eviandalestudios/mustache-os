@@ -116,7 +116,7 @@ def parent_page():
     sh(PLAYER, "input", "swipe", x, y, x, y, "1200")
     find(PLAYER, "Maintenance", rid="pin_title")
     pin()
-    if any(said(n) == "Got it" for n in nodes(PLAYER)):  # the note about old Android versions
+    if any(said(n).lower() == "got it" for n in nodes(PLAYER)):  # the note about old Android versions
         tap(PLAYER, "^Got it$")
     tap(PLAYER, "^Parent phone$", rid="title_parent", scroll=True)
     find(PLAYER, "Pairing code", rid="qr")
