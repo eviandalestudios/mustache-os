@@ -97,7 +97,7 @@ def pin():
 
 def playing():
     # The list of players now, not the log of earlier ones further down.
-    return bool(re.search(r"AudioPlaybackConfiguration.*state:started", sh(PLAYER, "dumpsys", "audio")))
+    return bool(re.search(r"u/pid.*state:started.*USAGE_MEDIA", sh(PLAYER, "dumpsys", "audio")))
 
 
 def suspended(pkg):
