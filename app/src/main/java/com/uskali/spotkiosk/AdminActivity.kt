@@ -84,7 +84,7 @@ class AdminActivity : AppCompatActivity() {
             refresh()
         }
         row(R.id.row_adb) {
-            if (Kiosk.isAdbLocked(this)) {
+            if (!Kiosk.isAdbOn(this)) {
                 Kiosk.setAdbLocked(this, false)
                 // Android's "Allow USB debugging?" question can't show while the player is locked.
                 SettingsAccess.beginWindow(this)
@@ -175,8 +175,7 @@ class AdminActivity : AppCompatActivity() {
         text(R.id.val_find, if (prefs.findMyPlayer) "ON" else "OFF", R.color.mo_text_2)
         val phones = Controls.phones(this).size
         text(R.id.val_parent, if (phones == 0) "NONE" else "$phones", R.color.mo_text_2)
-        val adbLocked = Kiosk.isAdbLocked(this)
-        text(R.id.val_adb, if (adbLocked) "OFF" else "ON", R.color.mo_text_2)
+        text(R.id.val_adb, if (Kiosk.isAdbOn(this)) "ON" else "OFF", R.color.mo_text_2)
         text(R.id.val_details, if (info.visibility == View.VISIBLE) "HIDE" else "SHOW", R.color.mo_text_2)
 
         info.text = """
@@ -185,7 +184,7 @@ class AdminActivity : AppCompatActivity() {
             mode: ${prefs.mode}
             setup mode: ${if (setupMs > 0) "ON ($setupMin min left)" else "off"}
             lock task: ${am.lockTaskModeState}  (0=none 1=locked 2=pinned)
-            usb debugging blocked: $adbLocked
+            usb debugging: ${if (Kiosk.isAdbOn(this)) "on" else "off"}, blocked: ${Kiosk.isAdbLocked(this)}
             version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})
             android: ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})
             device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}

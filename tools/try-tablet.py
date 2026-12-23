@@ -81,25 +81,35 @@ for _ in range(4):  # 0.2.1 loses the first question when the screen restarts
     if find("Enter the same", t=8) is None: continue
     pin(); time.sleep(3); break
 print("PIN set:", seen()[:12])
+def tasks(): print("  own tasks:", [l.strip()[:150] for l in sh("dumpsys activity activities").splitlines() if re.search(r"\* Task\{.*spotkiosk|mLockTaskModeTasks|#\d+ taskId", l)])
+def reboot():
+    adb("reboot"); time.sleep(15); adb("wait-for-device", t=180)
+    while sh("getprop sys.boot_completed").strip() != "1": time.sleep(2)
+    time.sleep(25); print("== restarted", state())
+fixed = sys.argv[2] == "new"
 print(adb("root")); time.sleep(5); adb("wait-for-device")
-usb("locked")
-row("title_settings"); wireless("settings"); usb("settings")
+sh("input keyevent HOME"); time.sleep(3); tasks()
+if not fixed: reboot(); adb("root"); time.sleep(5); tasks()
+row("title_settings"); tasks(); wireless("settings"); usb("settings")
 row("title_unlock"); wireless("unlock"); usb("unlock")
-row("title_setup"); wireless("install-mode"); usb("install mode")
-row("title_setup")
+sh("input keyevent HOME"); time.sleep(3); print("== after Home", state()); tasks()
+usb("locked again")
 # PC connection off, then on again: adb goes away, so a script on the player does the tapping.
-maintenance(); n = find(rid="title_adb", scroll=True); time.sleep(1.5); n = find(rid="title_adb")
-c = lambda n: (lambda a: f"{(a[0]+a[2])//2} {(a[1]+a[3])//2}")(list(map(int, re.findall(r"\d+", n.get("bounds")))))
-at = c(n); tap(rid="title_adb"); off = c(find("^Turn off$"))
+maintenance(); find(rid="title_adb", scroll=True, must=True); time.sleep(1.5); n = find(rid="title_adb")
+def c(n): a = list(map(int, re.findall(r"\d+", n.get("bounds")))); return f"{(a[0]+a[2])//2} {(a[1]+a[3])//2}"
+at = c(n); tap(rid="title_adb"); off = c(find("^Turn off$", must=True))
 open("pc.sh", "w").write(f"""
 say() {{ echo "$1 adb=$(settings get global adb_enabled) blocked=$(dumpsys user | grep -c no_debugging_features)"; }}
-sleep 3; say start; input tap {off}; sleep 4; say off
-settings put global adb_enabled 1; sleep 3; say forced-while-blocked
-input tap {at}; sleep 4; say on-again
-settings put global adb_enabled 1; sleep 4; say by-hand
+row() {{ uiautomator dump /data/local/tmp/v.xml >/dev/null; echo "  row: $(tr '>' '\\n' < /data/local/tmp/v.xml | grep val_adb | grep -o ' text="[^"]*"')"; }}
+sleep 3; say start; input tap {off}; sleep 4; say off; row
+input tap {at}; sleep 4; say on-again; row
+settings put global adb_enabled 1; sleep 4; say by-hand; row
 """)
 adb("push", "pc.sh", "/data/local/tmp/pc.sh"); sh("setsid sh /data/local/tmp/pc.sh > /data/local/tmp/pc.txt 2>&1 < /dev/null &")
-time.sleep(45); subprocess.run(["adb", "kill-server"]); 
-subprocess.run(["timeout", "60", "adb", "wait-for-device"])
-print("== PC connection off, on, by hand\n", sh("cat /data/local/tmp/pc.txt"))
-row("title_settings"); wireless("settings-after"); usb("settings after")
+time.sleep(50)
+for _ in range(12):
+    try:
+        if "alive" in adb("shell", "echo alive", t=10): break
+    except subprocess.TimeoutExpired: pass
+    subprocess.run(["adb", "kill-server"]); time.sleep(5); subprocess.run(["adb", "reconnect", "offline"])
+print("== PC connection off, on, by hand\n" + sh("cat /data/local/tmp/pc.txt"))

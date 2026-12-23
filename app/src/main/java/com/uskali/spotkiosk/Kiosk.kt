@@ -366,6 +366,12 @@ object Kiosk {
     fun isAdbLocked(ctx: Context): Boolean =
         ctx.getSystemService(UserManager::class.java).hasUserRestriction(UserManager.DISALLOW_DEBUGGING_FEATURES)
 
+    /** Whether a PC can really connect: not blocked here, and debugging is on in Android itself. */
+    fun isAdbOn(ctx: Context): Boolean = !isAdbLocked(ctx) &&
+        listOf(Settings.Global.ADB_ENABLED, "adb_wifi_enabled").any { name ->
+            runCatching { Settings.Global.getInt(ctx.contentResolver, name, 0) == 1 }.getOrDefault(false)
+        }
+
     fun setAdbLocked(ctx: Context, locked: Boolean) {
         if (!isOwner(ctx)) return
         val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
@@ -413,7 +419,10 @@ object Kiosk {
         android.provider.Settings.Secure.getInt(ctx.contentResolver, "user_setup_complete", 1) == 1
 
     fun launchHome(ctx: Context) {
-        val intent = Intent(ctx, KioskActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // The same way the Home button starts it. Named directly, Android would open a second copy
+        // in a task of its own, and unlocking one copy leaves the player locked by the other.
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            .setPackage(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching {
             if (isOwner(ctx) && !setupActive(ctx))
                 ctx.startActivity(intent, ActivityOptions.makeBasic().setLockTaskEnabled(true).toBundle())

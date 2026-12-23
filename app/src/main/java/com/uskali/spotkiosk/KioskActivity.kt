@@ -77,6 +77,7 @@ class KioskActivity : AppCompatActivity() {
         // finishes a lingering Settings task).
         SettingsAccess.endWindow(this)
         Kiosk.setSettingsAllowed(this, false)
+        closeOtherCopies()
         // First run (no policy stamp yet): the lock-task allow-list isn't set, so startLockTask()
         // would fall back to screen pinning (user-unpinnable). Apply policy first in that case;
         // afterwards lock first, since applyPolicy usually returns early on the stamp.
@@ -230,6 +231,19 @@ class KioskActivity : AppCompatActivity() {
         Controls.opening(this, pkg)
         runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .onFailure { android.util.Log.w(AdminReceiver.TAG, "open $pkg: ${it.message}") }
+    }
+
+    /**
+     * Started by name (the installer, older versions) as well as by the Home button, this screen can
+     * end up in two tasks. Both get locked, and Maintenance can then only unlock its own, so Android's
+     * questions (Allow USB debugging, Allow on this network) stay blocked. Keep only this one.
+     */
+    @Suppress("DEPRECATION")
+    private fun closeOtherCopies() {
+        getSystemService(android.app.ActivityManager::class.java).appTasks.forEach { task ->
+            runCatching { if (task.taskInfo.persistentId != taskId) task.finishAndRemoveTask() }
+                .onFailure { android.util.Log.w(AdminReceiver.TAG, "closeOtherCopies: ${it.message}") }
+        }
     }
 
     private fun enterLockTask() {
