@@ -7,11 +7,11 @@
 // Ask Eric before every upload. The app must already exist in Play Console, and the uploader's
 // service account needs permission for it there. Its key file stays outside this project:
 // PLAY_UPLOADER_KEY, or EviandaleStudiosSigning\play-uploader-key.json in the home folder.
-// Build first: gradlew :parent:bundleRelease with PLAY_UPLOAD_KEYSTORE and PLAY_UPLOAD_PASSWORD set.
+// Build first: tools\play-build.cmd
 const fs = require("fs"), os = require("os"), path = require("path"), crypto = require("crypto");
 
 const PACKAGE = "com.eviandalestudios.mustacheosparentcontrols";
-const BUNDLE = path.join(__dirname, "..", "parent", "build", "outputs", "bundle", "release", "parent-release.aab");
+const BUNDLE = path.join(__dirname, "..", "out", "ParentControls.aab");
 const KEY = process.env.PLAY_UPLOADER_KEY || path.join(os.homedir(), "EviandaleStudiosSigning", "play-uploader-key.json");
 const API = "https://androidpublisher.googleapis.com";
 const APP = `/androidpublisher/v3/applications/${PACKAGE}/edits`;

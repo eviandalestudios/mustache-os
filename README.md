@@ -38,7 +38,7 @@ Two modes, toggled from Maintenance:
 
 Without a paired phone, none of this runs.
 
-Mustache OS Parent Controls goes out through Google Play (package `com.eviandalestudios.mustacheosparentcontrols`): raise `versionCode` in `parent/build.gradle.kts`, build `:parent:bundleRelease` with the upload key named in `PLAY_UPLOAD_KEYSTORE` and `PLAY_UPLOAD_PASSWORD`, then `node tools/play_upload.js`. Mustache OS itself stays off Play.
+Mustache OS Parent Controls goes out through Google Play (package `com.eviandalestudios.mustacheosparentcontrols`): raise `versionCode` in `parent/build.gradle.kts`, double-click `tools\play-build.cmd` and type the upload key's password, then run `node tools/play_upload.js`. Mustache OS itself stays off Play.
 
 | Module | What it is |
 |---|---|
