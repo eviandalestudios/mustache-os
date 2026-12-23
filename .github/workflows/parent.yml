@@ -62,7 +62,11 @@ jobs:
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           PLAYER="system-images;android-${{ matrix.player }};default;x86_64"
           PHONE="system-images;android-34;default;x86_64"
-          yes | "$SDK/sdkmanager" emulator platform-tools "$PLAYER" "$PHONE" > /dev/null
+          # Google's download server sometimes hangs up halfway
+          for try in 1 2 3; do
+            yes | "$SDK/sdkmanager" emulator platform-tools "$PLAYER" "$PHONE" > /dev/null && break
+            [ $try = 3 ] && exit 1; sleep 10
+          done
           echo no | "$SDK/avdmanager" create avd -n player -k "$PLAYER" -d "Nexus 5"
           echo no | "$SDK/avdmanager" create avd -n phone -k "$PHONE" -d "pixel_5"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
