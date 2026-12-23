@@ -1,0 +1,26 @@
+# Temporary: tries ways to turn on debugging on Android 13 with Mustache OS 0.2.1.
+name: Try tablet
+on:
+  push:
+    branches: ["claude/project-thread-knwneb"]
+    paths: ["tools/try-tablet.py", ".github/workflows/try-tablet.yml"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: curl -fsSLo old.apk https://github.com/eviandalestudios/mustache-os/releases/download/v0.2.1/MustacheOS.apk
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"; export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          IMG="system-images;android-33;google_apis;x86_64"
+          for try in 1 2 3; do yes | "$SDK/sdkmanager" emulator platform-tools "$IMG" > /dev/null && break; sleep 10; done
+          echo no | "$SDK/avdmanager" create avd -n t -k "$IMG" -d "pixel_5"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -gpu swiftshader_indirect > e.log 2>&1 &
+          timeout 240 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - run: python3 -u tools/try-tablet.py old.apk
