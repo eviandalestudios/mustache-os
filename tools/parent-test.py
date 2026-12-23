@@ -221,7 +221,13 @@ tap(PHONE, "Pause the player now"); until("paused just before the restart", lamb
 online(False)
 sh(PLAYER, "reboot"); time.sleep(8)
 adb(PLAYER, "wait-for-device")
-until("player restarted", lambda: sh(PLAYER, "getprop", "sys.boot_completed").strip() == "1", 240)
+def booted():
+    try:  # a shell opened while the player goes down can hang
+        return "1" == subprocess.run(["adb", "-s", PLAYER, "shell", "getprop", "sys.boot_completed"],
+                                     capture_output=True, text=True, timeout=10).stdout.strip()
+    except subprocess.TimeoutExpired:
+        return False
+until("player restarted", booted, 240)
 find(PLAYER, rid="tile_yoto", timeout=120)
 until("the guard comes back by itself", guard_running, 60)
 until("still paused after a restart", lambda: suspended(MUSIC), 20)
