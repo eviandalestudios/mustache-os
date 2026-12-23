@@ -60,6 +60,57 @@ function fail(message, detail) {
     button.textContent = "Try again";
 }
 
+/** Logs the first raw USB transfers, so a player that never answers can be told apart from one never asked. */
+function traceUsb(raw) {
+    if (raw.__traced) return;
+    raw.__traced = true;
+    let budget = 40;
+    const hex = (view) => Array.from(new Uint8Array(view.buffer, view.byteOffset, Math.min(view.byteLength, 24)), (b) => b.toString(16).padStart(2, "0")).join("");
+    const shape = () => (raw.configuration?.interfaces ?? []).map((i) => {
+        const a = i.alternate;
+        return `if${i.interfaceNumber}${i.claimed ? "*" : ""} ${a.interfaceClass}/${a.interfaceSubclass}/${a.interfaceProtocol} ${a.endpoints.map((e) => `${e.direction}${e.endpointNumber}:${e.type}:${e.packetSize}`).join(",")}`;
+    }).join(" | ");
+    for (const name of ["open", "selectConfiguration", "claimInterface", "selectAlternateInterface", "releaseInterface", "reset", "close", "clearHalt"]) {
+        const original = raw[name].bind(raw);
+        raw[name] = async (...args) => {
+            try {
+                const result = await original(...args);
+                note(`usb ${name}(${args.join(",")}) ok`);
+                if (name === "claimInterface") note(`usb shape: ${shape()}`);
+                return result;
+            } catch (e) {
+                note(`usb ${name}(${args.join(",")}) FAILED ${e}`);
+                throw e;
+            }
+        };
+    }
+    const transferOut = raw.transferOut.bind(raw);
+    raw.transferOut = async (endpoint, data) => {
+        const log = budget-- > 0;
+        try {
+            const r = await transferOut(endpoint, data);
+            if (log) note(`usb out ep${endpoint} ${data.byteLength}b -> ${r.status} ${r.bytesWritten}b ${data.byteLength <= 24 ? hex(ArrayBuffer.isView(data) ? data : new Uint8Array(data)) : ""}`);
+            return r;
+        } catch (e) {
+            note(`usb out ep${endpoint} ${data.byteLength}b FAILED ${e}`);
+            throw e;
+        }
+    };
+    const transferIn = raw.transferIn.bind(raw);
+    raw.transferIn = async (endpoint, length) => {
+        const log = budget-- > 0;
+        if (log) note(`usb in ep${endpoint} ask ${length}b`);
+        try {
+            const r = await transferIn(endpoint, length);
+            if (log) note(`usb in ep${endpoint} -> ${r.status} ${r.data?.byteLength ?? 0}b ${r.data ? hex(r.data) : ""}`);
+            return r;
+        } catch (e) {
+            note(`usb in ep${endpoint} FAILED ${e}`);
+            throw e;
+        }
+    };
+}
+
 async function fetchApk() {
     const response = await fetch(APK_URL, { cache: "no-cache" });
     if (!response.ok) throw new SetupError("Could not download Mustache OS. Check your internet connection and try again.", `HTTP ${response.status}`);
@@ -135,6 +186,7 @@ async function run() {
         ui.ok(usb.name || usb.serial);
         note(`USB ${usb.raw.vendorId.toString(16)}:${usb.raw.productId.toString(16)} serial ${usb.serial}`);
 
+        traceUsb(usb.raw);
         let connection;
         try {
             connection = await usb.connect();
