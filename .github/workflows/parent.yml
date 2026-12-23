@@ -88,18 +88,6 @@ jobs:
           timeout 60 adb -s emulator-5554 logcat -d > screenshots/player-logcat.txt || true
           timeout 60 adb -s emulator-5556 logcat -d > screenshots/phone-logcat.txt || true
           cp player.log phone.log screenshots/ || true
-      - name: Pictures (temporary)
-        if: always()
-        run: |
-          python3 - <<'PY'
-          import base64, cv2, glob, os
-          for f in sorted(glob.glob("screenshots/*.png")):
-              i = cv2.imread(f)
-              if i is None: continue
-              i = cv2.resize(i, (400, int(400 * i.shape[0] / i.shape[1])), interpolation=cv2.INTER_AREA)
-              print("PIC", os.path.basename(f), base64.b64encode(cv2.imencode(".jpg", i, [1, 75])[1]).decode())
-          PY
-          grep -hE "SpotKiosk|FATAL|AndroidRuntime" screenshots/*-logcat.txt | tail -80
       - if: always()
         uses: actions/upload-artifact@v7
         with:
