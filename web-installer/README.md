@@ -6,7 +6,7 @@ with nothing to download. It works wherever the browser has WebUSB: Windows, Mac
 and Android phones (with a USB-C cable to the player). Firefox and Safari do not have WebUSB.
 
 **Status: prototype.** The setup steps are tested against a fake player (`npm test`) and the page
-loads cleanly in Chromium, but it has not yet been run against a real device.
+runs end to end against a simulated tablet (`node test/e2e/run.mjs`, needs Playwright), but it is still being proven on real devices.
 
 ## Try it on your computer
 

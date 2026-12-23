@@ -19,6 +19,8 @@
   .small { color: var(--dim); font-size: 15px; }
   button { font: inherit; font-weight: 700; font-size: 19px; color: #04130a; background: var(--green); border: 0; border-radius: 999px; padding: 14px 30px; cursor: pointer; }
   button:disabled { opacity: .45; cursor: default; }
+  button.quiet { font-size: 14px; font-weight: 600; padding: 6px 14px; margin-top: 10px; background: transparent; color: var(--text); border: 1px solid var(--line); }
+  details { margin-top: 14px; }
   button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
   #log { list-style: none; padding: 0; margin: 18px 0 0; }
   #log li { padding: 2px 0 2px 28px; position: relative; }
@@ -62,7 +64,8 @@
     <button id="install" type="button">Install Mustache OS</button>
     <ul id="log" aria-live="polite"></ul>
     <details id="details" hidden>
-      <summary class="small">Technical details</summary>
+      <summary class="small">Technical details (send these if something goes wrong)</summary>
+      <button id="copy" type="button" class="quiet">Copy</button>
       <pre id="details-text"></pre>
     </details>
   </section>
