@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Mustache OS</title>
+<style>
+  :root { color-scheme: dark; --bg: #0b0b0c; --card: #17181a; --line: #2a2c30; --text: #f2f2f3; --dim: #a4a7ad; --green: #1ed760; --red: #ff6b6b; --amber: #ffc857; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0 0 8px; }
+  h2 { font-size: 20px; margin: 0 0 12px; }
+  p { margin: 0 0 12px; }
+  .lede { color: var(--dim); margin-bottom: 28px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; margin-bottom: 18px; }
+  ol { margin: 0; padding-left: 22px; }
+  ol li { margin-bottom: 8px; }
+  .small { color: var(--dim); font-size: 15px; }
+  button { font: inherit; font-weight: 700; font-size: 19px; color: #04130a; background: var(--green); border: 0; border-radius: 999px; padding: 14px 30px; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  #log { list-style: none; padding: 0; margin: 18px 0 0; }
+  #log li { padding: 2px 0 2px 28px; position: relative; }
+  #log .step { font-weight: 700; margin-top: 10px; padding-left: 0; }
+  #log .ok::before { content: "\2713"; color: var(--green); position: absolute; left: 4px; }
+  #log .warn::before { content: "\2192"; color: var(--amber); position: absolute; left: 4px; }
+  #log .warn { color: var(--amber); }
+  #log .fail::before { content: "\2715"; color: var(--red); position: absolute; left: 4px; }
+  #log .fail { color: var(--red); font-weight: 600; }
+  #log .progress { color: var(--dim); }
+  pre { white-space: pre-wrap; word-break: break-word; font-size: 13px; color: var(--dim); margin: 8px 0 0; }
+  .notice { border-color: var(--amber); }
+  #done { border-color: var(--green); }
+  a { color: var(--green); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Install Mustache OS</h1>
+  <p class="lede">Turn an Android music player or tablet into a locked, kid-proof player. You need this computer, the player and a USB cable. <span id="version"></span></p>
+
+  <section id="unsupported" class="notice" hidden>
+    <h2>This browser can't do it</h2>
+    <p>The installer talks to the player over USB, which only Chrome, Edge and similar browsers allow. Open this page in Chrome or Edge on a Windows PC, Mac, Chromebook or Android phone.</p>
+  </section>
+
+  <section>
+    <h2>1. Get the player ready</h2>
+    <ol>
+      <li><strong>Factory reset it</strong>, or start with a new one. Go through its setup and <strong>skip signing in</strong> to Google or any other account. Joining Wi-Fi is fine.</li>
+      <li>Open <strong>Settings &gt; About</strong> (on Samsung: About tablet &gt; Software information) and tap <strong>Build number 7 times</strong>.</li>
+      <li>Go back to Settings, open <strong>Developer options</strong> and turn on <strong>USB debugging</strong>.</li>
+      <li>Plug the player into this computer with a cable that carries data.</li>
+    </ol>
+    <p class="small" style="margin-top:12px">The HiFi Walker G7 comes with USB debugging already on, so it only needs steps 1 and 4.</p>
+  </section>
+
+  <section>
+    <h2>2. Install</h2>
+    <p>Click the button, pick the player from the list your browser shows, then tap <strong>Allow</strong> on the player's screen.</p>
+    <button id="install" type="button">Install Mustache OS</button>
+    <ul id="log" aria-live="polite"></ul>
+    <details id="details" hidden>
+      <summary class="small">Technical details</summary>
+      <pre id="details-text"></pre>
+    </details>
+  </section>
+
+  <section id="done" hidden>
+    <h2>Done. The player is locked.</h2>
+    <ol>
+      <li>On the player, tap the <strong>top-right corner 5 times fast</strong> and choose a 6-digit grown-ups PIN. Write it down.</li>
+      <li>Turn on <strong>Install or update apps</strong>, add a grown-up's Google account, then install or update Spotify and sign in.</li>
+      <li>Turn <strong>Install or update apps</strong> and <strong>Allow PC connection</strong> off again, and unplug the player.</li>
+    </ol>
+  </section>
+
+  <p class="small">Mustache OS is free and open source. <a href="https://github.com/eviandalestudios/mustache-os">Code and full guide on GitHub</a>. Nothing from the player is sent anywhere: the page only talks to the player over the cable.</p>
+</main>
+<script type="module" src="installer.js"></script>
+</body>
+</html>
