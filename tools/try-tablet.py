@@ -38,15 +38,28 @@ def maintenance():
     sh("input keyevent HOME"); time.sleep(2); n = find(rid="status")
     a = list(map(int, re.findall(r"\d+", n.get("bounds")))); x, y = (a[0]+a[2])//2, (a[1]+a[3])//2
     sh(f"input swipe {x} {y} {x} {y} 1200"); find("Maintenance", rid="pin_title"); pin()
+def atm(n=25):
+    return [l[6:260] for l in adb("logcat","-d").splitlines() if re.search(r"SpotKiosk|START u0|LockTask|Lock Task|lock task|AdbDebugging|WifiDebugging|AdbService|UsbDebugging|Displayed", l)][-n:]
 def wireless(name):
-    """Turns wireless debugging on, as the switch in Settings does, and says whether it stays."""
-    adb("logcat", "-c"); print("==", name, "before", state())
-    print("  put:", sh("settings put global adb_wifi_enabled 1").strip()[:300]); time.sleep(4)
+    """Turns wireless debugging on, as the switch in Settings does, and answers Android's question."""
+    print("==", name, "before", state()); adb("logcat", "-c")
+    sh("settings put global adb_wifi_enabled 1"); time.sleep(4)
     print("  after", state()); print("  screen", seen()[:12]); shot(name)
-    print("  log", [l[:220] for l in adb("logcat","-d").splitlines() if re.search(r"AdbDebugging|WifiDebugging|LOCK_TASK|lock task|AdbService", l, re.I)][-10:])
-    if tap("^Always allow", t=3): pass
-    ok = tap("^Allow$", t=4); time.sleep(4); print("  allowed:", ok, state())
+    for l in atm(8): print("   ", l)
+    print("  allowed:", tap("^Allow$", t=4)); time.sleep(4); print("  end", state())
     sh("settings put global adb_wifi_enabled 0"); time.sleep(2)
+def row(rid):
+    maintenance(); n = find(rid=rid, scroll=True); time.sleep(1.5); adb("logcat", "-c")
+    print("== tap", rid, said(n) if n is not None else None, state()["lock"]); shot("before-" + rid); tap(rid=rid)
+    for w in (0, 2, 4): time.sleep(w and 2); print("  +%ds" % w, state())
+    for l in atm(): print("   ", l)
+    shot("after-" + rid)
+def usb(name):
+    adb("logcat", "-c")
+    sh("am start -n com.android.systemui/.usb.UsbDebuggingActivity --es key AAAA --es fingerprints FF"); time.sleep(3)
+    print("== USB question,", name, state(), seen()[:6]); shot("usb-" + name.replace(" ", "-"))
+    for l in atm(6): print("   ", l)
+    tap("^(Cancel|Don.t allow)$", t=3)
 import os; os.makedirs("shots", exist_ok=True)
 sh("settings put global development_settings_enabled 1")
 print(adb("install", "-r", sys.argv[1])[-200:])
@@ -56,19 +69,25 @@ for _ in range(30):
     time.sleep(3)
 print(o); print("wifi", sh("cmd wifi status")[:300])
 sh(f"am start -n {OS}/.KioskActivity"); find("Pick 6 digits", t=90); pin(); find("Enter the same"); pin()
-wireless("A-locked-home")
-maintenance(); tap(rid="title_settings", scroll=True); time.sleep(4); wireless("B-android-settings")
-maintenance(); tap(rid="title_unlock", scroll=True); time.sleep(2); wireless("C-unlock-10-minutes")
-maintenance(); tap(rid="title_setup", scroll=True); time.sleep(2); print("play row", seen()[:6]); wireless("D-install-mode")
-sh(f"am start -a android.settings.SETTINGS"); time.sleep(3); wireless("E-install-mode-settings")
-# switch installing off, then PC connection off and on, as Eric did
-maintenance(); tap(rid="title_setup", scroll=True); time.sleep(3); sh("svc usb getFunctions")
-print("== PC connection off then on")
-maintenance(); tap(rid="title_adb", scroll=True); time.sleep(1); print(seen()[:8]); tap("^Turn off$"); time.sleep(3)
-print("  off:", sh("echo alive"), state()); wireless("F-restricted")
-if "alive" in sh("echo alive"):
-    sh(f"am start -n {OS}/.KioskActivity"); maintenance(); tap(rid="title_adb", scroll=True); time.sleep(3); print("  on again:", state())
-    maintenance(); tap(rid="title_settings", scroll=True); time.sleep(4); wireless("G-after-off-on-settings")
-    # The USB question, straight: can Android show it?
-    adb("root"); time.sleep(4); sh("input keyevent HOME"); time.sleep(3)
-    print("USB prompt while locked:", sh("am start -n com.android.systemui/.usb.UsbDebuggingActivity --es key AAAA --es fingerprints FF")[:400], state())
+print(adb("root")); time.sleep(5); adb("wait-for-device")
+usb("locked")
+row("title_settings"); wireless("settings"); usb("settings")
+row("title_unlock"); wireless("unlock"); usb("unlock")
+row("title_setup"); wireless("install-mode"); usb("install mode")
+row("title_setup")
+# PC connection off, then on again: adb goes away, so a script on the player does the tapping.
+maintenance(); n = find(rid="title_adb", scroll=True); time.sleep(1.5); n = find(rid="title_adb")
+c = lambda n: (lambda a: f"{(a[0]+a[2])//2} {(a[1]+a[3])//2}")(list(map(int, re.findall(r"\d+", n.get("bounds")))))
+at = c(n); tap(rid="title_adb"); off = c(find("^Turn off$"))
+open("pc.sh", "w").write(f"""
+say() {{ echo "$1 adb=$(settings get global adb_enabled) blocked=$(dumpsys user | grep -c no_debugging_features)"; }}
+sleep 3; say start; input tap {off}; sleep 4; say off
+settings put global adb_enabled 1; sleep 3; say forced-while-blocked
+input tap {at}; sleep 4; say on-again
+settings put global adb_enabled 1; sleep 4; say by-hand
+""")
+adb("push", "pc.sh", "/data/local/tmp/pc.sh"); sh("setsid sh /data/local/tmp/pc.sh > /data/local/tmp/pc.txt 2>&1 < /dev/null &")
+time.sleep(45); subprocess.run(["adb", "kill-server"]); 
+subprocess.run(["timeout", "60", "adb", "wait-for-device"])
+print("== PC connection off, on, by hand\n", sh("cat /data/local/tmp/pc.txt"))
+row("title_settings"); wireless("settings-after"); usb("settings after")

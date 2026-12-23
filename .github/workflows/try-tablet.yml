@@ -24,3 +24,6 @@ jobs:
           nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -gpu swiftshader_indirect > e.log 2>&1 &
           timeout 240 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
       - run: python3 -u tools/try-tablet.py old.apk
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: shots, path: shots }
