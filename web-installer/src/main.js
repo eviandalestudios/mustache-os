@@ -212,7 +212,7 @@ async function run() {
                 stayedPlugged,
             ]),
             90,
-            "The player did not answer. If you already tapped Allow on 'Allow USB debugging?', click Try again: the player remembers the answer. If you never saw that question, unplug the player, plug it back in and click Try again.",
+            "The player never asked 'Allow USB debugging?', or nobody answered it. On the player, open Settings > Developer options, turn USB debugging off and on again, keep the screen unlocked, then click Try again. If you did tap Allow, just click Try again: the player remembers the answer.",
         );
         waiting.remove();
         note(`banner: ${JSON.stringify(transport.banner)}`);
