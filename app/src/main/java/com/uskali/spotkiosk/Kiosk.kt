@@ -370,7 +370,12 @@ object Kiosk {
         if (!isOwner(ctx)) return
         val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
         if (locked) dpm.addUserRestriction(admin, UserManager.DISALLOW_DEBUGGING_FEATURES)
-        else dpm.clearUserRestriction(admin, UserManager.DISALLOW_DEBUGGING_FEATURES)
+        else {
+            dpm.clearUserRestriction(admin, UserManager.DISALLOW_DEBUGGING_FEATURES)
+            // Setting the restriction turned USB debugging off; lifting it doesn't turn it back on.
+            runCatching { dpm.setGlobalSetting(admin, Settings.Global.ADB_ENABLED, "1") }
+                .onFailure { Log.w(AdminReceiver.TAG, "adb on: ${it.message}") }
+        }
     }
 
     /** Bring KioskActivity to the front, already in lock task unless setup mode is on. */

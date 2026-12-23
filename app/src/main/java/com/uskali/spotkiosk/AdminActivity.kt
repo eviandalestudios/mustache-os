@@ -86,7 +86,10 @@ class AdminActivity : AppCompatActivity() {
         row(R.id.row_adb) {
             if (Kiosk.isAdbLocked(this)) {
                 Kiosk.setAdbLocked(this, false)
-                toast("PC connection allowed")
+                // Android's "Allow USB debugging?" question can't show while the player is locked.
+                SettingsAccess.beginWindow(this)
+                runCatching { stopLockTask() }
+                toast("Plug in the PC and tap Allow when Android asks. Press Home to lock again.", long = true)
                 refresh()
             } else confirm(
                 "Turn off PC connection?",

@@ -163,7 +163,7 @@
         <LinearLayout android:id="@+id/row_adb" style="@style/AdminRow">
             <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
                 <TextView android:id="@+id/title_adb" style="@style/AdminRowTitle" android:text="Allow PC connection" />
-                <TextView style="@style/AdminRowHint" android:text="USB debugging, for the PC installer and updates." />
+                <TextView style="@style/AdminRowHint" android:text="USB debugging, for the PC installer. Turn off and on again if the PC isn't allowed yet." />
             </LinearLayout>
             <TextView android:id="@+id/val_adb" style="@style/AdminRowValue" />
         </LinearLayout>
