@@ -28,12 +28,18 @@ def sh(dev, *args, check=False):
     return adb(dev, "shell", *args, check=check)
 
 
+dump_said = ""
+
+
 def nodes(dev):
-    sh(dev, "uiautomator", "dump", "/sdcard/ui.xml")
-    xml = adb(dev, "exec-out", "cat", "/sdcard/ui.xml", check=False)
+    global dump_said
+    path = "/data/local/tmp/ui.xml"
+    dump_said = sh(dev, f"rm -f {path}; uiautomator dump {path}")
+    xml = adb(dev, "exec-out", "cat", path, check=False)
     try:
-        return list(ET.fromstring(xml[xml.index("<?xml"):]).iter("node"))
-    except (ValueError, ET.ParseError):
+        return list(ET.fromstring(xml[xml.index("<?xml"):xml.rindex(">") + 1]).iter("node"))
+    except (ValueError, ET.ParseError) as e:
+        dump_said += f" / {e} / {xml[:300]}"
         return []
 
 
@@ -53,7 +59,7 @@ def find(dev, text=None, rid=None, timeout=40, scroll=False):
             sh(dev, "input", "swipe", "300", "900", "300", "500", "300")
         time.sleep(0.5)
     shot(dev, "not-found")
-    raise AssertionError(f"not on {dev}: text={text} id={rid}; saw {[said(n) for n in seen if said(n)]}")
+    raise AssertionError(f"not on {dev}: text={text} id={rid}; saw {[said(n) for n in seen if said(n)]}; {dump_said}")
 
 
 def tap(dev, *args, **kw):
@@ -110,6 +116,8 @@ def parent_page():
     sh(PLAYER, "input", "swipe", x, y, x, y, "1200")
     find(PLAYER, "Maintenance", rid="pin_title")
     pin()
+    if any(said(n) == "Got it" for n in nodes(PLAYER)):  # the note about old Android versions
+        tap(PLAYER, "^Got it$")
     tap(PLAYER, "^Parent phone$", rid="title_parent", scroll=True)
     find(PLAYER, "Pairing code", rid="qr")
     time.sleep(1)
