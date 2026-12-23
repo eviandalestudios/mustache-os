@@ -1,0 +1,56 @@
+# Tests the web installer on every change, and publishes it to GitHub Pages
+# from main and whenever a release is published (so the page always carries
+# the newest MustacheOS.apk). Needs Settings > Pages > Source: GitHub Actions.
+name: Web installer
+
+on:
+  pull_request:
+    paths: ["web-installer/**", ".github/workflows/web-installer.yml"]
+  push:
+    branches: [main]
+    paths: ["web-installer/**", ".github/workflows/web-installer.yml"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-installer
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-installer/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: web-installer/dist
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
