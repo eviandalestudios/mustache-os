@@ -83,6 +83,8 @@ def until(what, check, timeout=40):
             return
         time.sleep(0.5)
     shot(PLAYER, "failed"); shot(PHONE, "failed")
+    print([l.strip() for l in sh(PLAYER, "dumpsys", "audio").splitlines() if "state:" in l][:30])
+    print(sh(PLAYER, "dumpsys", "package", MUSIC)[-1500:])
     raise AssertionError("never happened: " + what)
 
 
@@ -93,7 +95,8 @@ def pin():
 
 
 def playing():
-    return "state:started" in sh(PLAYER, "dumpsys", "audio")
+    # The list of players now, not the log of earlier ones further down.
+    return bool(re.search(r"AudioPlaybackConfiguration.*state:started", sh(PLAYER, "dumpsys", "audio")))
 
 
 def suspended(pkg):
