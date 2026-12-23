@@ -130,7 +130,8 @@ def to_home():
 # ---- Set up both ----
 adb(PLAYER, "install", "-r", app); adb(PLAYER, "install", "-r", music)
 adb(PHONE, "install", "-r", parent)
-print(sh(PLAYER, "dpm", "set-device-owner", f"{OS}/.AdminReceiver", check=True))
+# Android 14 says "already some accounts" until it has counted them, a while after it starts.
+until("Mustache OS is device owner", lambda: "Success" in sh(PLAYER, "dpm", "set-device-owner", f"{OS}/.AdminReceiver"), 90)
 sh(PLAYER, "am", "start", "-n", f"{OS}/.KioskActivity")
 find(PLAYER, "Set a grown-ups PIN", timeout=90)
 pin(); pin()

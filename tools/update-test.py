@@ -131,7 +131,14 @@ threading.Thread(target=http.server.ThreadingHTTPServer(("", 8099), Feed).serve_
 adb("shell", "wm", "size", "480x800")  # the G7's screen
 adb("shell", "wm", "density", "240")
 adb("install", "-r", old)
-print(adb("shell", "dpm", "set-device-owner", f"{PKG}/.AdminReceiver"))
+# Android 14 says "already some accounts" until it has counted them, a while after it starts.
+for left in range(30, -1, -1):
+    out = adb("shell", "dpm", "set-device-owner", f"{PKG}/.AdminReceiver", check=False)
+    if "Success" in out:
+        break
+    if left == 0 or "already some accounts" not in out:
+        raise RuntimeError(out)
+    time.sleep(3)
 adb("shell", "am", "start", "-n", f"{PKG}/.KioskActivity")
 find("Set a grown-ups PIN")
 pin(); pin()
