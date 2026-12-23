@@ -65,13 +65,14 @@ jobs:
           echo no | "$SDK/avdmanager" create avd -n phone -k "$PHONE" -d "pixel_5"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           start() {
-            nohup "$ANDROID_HOME/emulator/emulator" -avd $1 -port $2 -no-window -no-boot-anim \
+            nohup "$ANDROID_HOME/emulator/emulator" -avd $1 -port $2 -no-window -no-audio -no-boot-anim \
               -no-snapshot -memory 3072 -cores 2 -gpu swiftshader_indirect > $1.log 2>&1 &
           }
           start player 5554; start phone 5556
           for s in 5554 5556; do
-            timeout 600 "$ANDROID_HOME/platform-tools/adb" -s emulator-$s wait-for-device shell \
-              'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+            timeout 300 "$ANDROID_HOME/platform-tools/adb" -s emulator-$s wait-for-device shell \
+              'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' ||
+              { free -m; df -h .; adb devices; tail -n 40 player.log phone.log; exit 1; }
           done
       - run: pip install opencv-python-headless
       - name: Try them together
@@ -82,8 +83,8 @@ jobs:
       - if: always()
         run: |
           mkdir -p screenshots
-          adb -s emulator-5554 logcat -d > screenshots/player-logcat.txt || true
-          adb -s emulator-5556 logcat -d > screenshots/phone-logcat.txt || true
+          timeout 60 adb -s emulator-5554 logcat -d > screenshots/player-logcat.txt || true
+          timeout 60 adb -s emulator-5556 logcat -d > screenshots/phone-logcat.txt || true
           cp player.log phone.log screenshots/ || true
       - if: always()
         uses: actions/upload-artifact@v7

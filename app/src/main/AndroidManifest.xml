@@ -22,8 +22,8 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
 
-    <!-- Parent phone: talks to the Mustache Parent app on the home Wi-Fi and keeps the time (GuardService) -->
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Parent phone: talks to the Mustache Parent app on the home Wi-Fi and keeps the time (GuardService).
+         Also uses INTERNET, above. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
