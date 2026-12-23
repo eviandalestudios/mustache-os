@@ -15,6 +15,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import java.text.DateFormat
 import java.util.Date
 
@@ -100,7 +101,7 @@ class ParentPhoneActivity : AppCompatActivity() {
     }
 
     private fun qrCode(text: String): Bitmap {
-        val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 3))
+        val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 4, EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M))
         val scale = (250 * resources.displayMetrics.density / m.width).toInt().coerceAtLeast(1)
         val size = m.width * scale
         val px = IntArray(size * size) { i -> if (m.get((i % size) / scale, (i / size) / scale)) Color.BLACK else Color.WHITE }

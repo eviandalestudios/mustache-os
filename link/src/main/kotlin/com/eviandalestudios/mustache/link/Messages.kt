@@ -1,5 +1,7 @@
 package com.eviandalestudios.mustache.link
 
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 import java.util.Base64
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -60,18 +62,40 @@ data class LogEvent(val at: Long, val kind: Kind, val app: String? = null, val s
     enum class Kind { USED, BLOCKED, RULES_CHANGED, TIME_GIVEN, MAINTENANCE, WRONG_PIN, PHONE_ADDED, PHONE_REMOVED, STARTED }
 }
 
-/** What the QR code on the player says. Whoever has [key] controls the player, so it is shown only there. */
+/**
+ * What the QR code on the player says. Whoever has [key] controls the player, so it is shown only there.
+ * [hosts] are IPv4 addresses. Packed as bytes, because every character makes the code harder to scan:
+ * id (8), key (32), player (4), port (2), number of hosts (1), hosts (4 each), name (the rest).
+ */
 @Serializable
 data class Pairing(val id: String, val key: String, val player: String, val name: String, val hosts: List<String>, val port: Int) {
-    fun encode(): String = PREFIX + Base64.getUrlEncoder().withoutPadding()
-        .encodeToString(LinkJson.encodeToString(serializer(), this).toByteArray())
+    fun encode(): String {
+        val out = ByteArrayOutputStream()
+        out.write(unhex(id)); out.write(unhex(key)); out.write(unhex(player))
+        out.write(port shr 8); out.write(port)
+        val some = hosts.take(MAX_HOSTS)
+        out.write(some.size)
+        for (h in some) h.split('.').forEach { out.write(it.toInt()) }
+        out.write(name.take(MAX_NAME).toByteArray())
+        return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(out.toByteArray())
+    }
 
     companion object {
         private const val PREFIX = "MUSTACHEOS1:"
+        private const val MAX_HOSTS = 3
+        private const val MAX_NAME = 24
+
         fun decode(text: String): Pairing? = runCatching {
             require(text.startsWith(PREFIX))
-            LinkJson.decodeFromString(serializer(), String(Base64.getUrlDecoder().decode(text.removePrefix(PREFIX))))
-                .also { require(it.id.length == 16 && unhex(it.key).size == 32 && it.port in 1..65535) }
+            val b = ByteBuffer.wrap(Base64.getUrlDecoder().decode(text.removePrefix(PREFIX)))
+            fun take(n: Int) = ByteArray(n).also { b.get(it) }
+            val id = hex(take(8)); val key = hex(take(32)); val player = hex(take(4))
+            val port = b.short.toInt() and 0xffff
+            require(port != 0)
+            val count = b.get().toInt()
+            require(count in 0..MAX_HOSTS)
+            val hosts = List(count) { take(4).joinToString(".") { x -> (x.toInt() and 0xff).toString() } }
+            Pairing(id, key, player, String(take(b.remaining())), hosts, port)
         }.getOrNull()
     }
 }

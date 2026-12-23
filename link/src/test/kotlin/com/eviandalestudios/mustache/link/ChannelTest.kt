@@ -9,6 +9,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChannelTest {
@@ -93,9 +94,11 @@ class ChannelTest {
     }
 
     @Test fun `pairing code round trip`() {
-        val p = Pairing(id, key, "p1", "SM-T220", listOf("192.168.1.5"), DEFAULT_PORT)
+        val p = Pairing(id, key, "00c0ffee", "SM-T220", listOf("192.168.1.5", "10.0.255.1"), DEFAULT_PORT)
         assertEquals(p, Pairing.decode(p.encode()))
         assertNull(Pairing.decode("https://example.com"))
         assertNull(Pairing.decode("MUSTACHEOS1:nope"))
+        assertNull(Pairing.decode(p.encode().take(60)))
+        assertTrue(p.encode().length <= 106) // fits QR version 6 with medium error correction
     }
 }

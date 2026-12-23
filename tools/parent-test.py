@@ -4,11 +4,12 @@
 Usage: parent-test.py PLAYER_SERIAL PHONE_SERIAL APP.apk PARENT.apk MUSIC.apk SCREENSHOT_DIR [bluetooth]
 Two running emulators. The player must be freshly wiped (no accounts), or Android refuses the
 device owner. The phone reaches the player through the computer: 10.0.2.2 -> adb forward -> player.
-Needs opencv-python-headless, to read the QR code off the player's screen.
+Needs opencv-python-headless and zxing-cpp, to read the QR code off the player's screen.
 """
 import os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 import cv2
+import zxingcpp
 
 PLAYER, PHONE, app, parent, music, shots = sys.argv[1:7]
 BLUETOOTH = "bluetooth" in sys.argv[7:]
@@ -157,7 +158,9 @@ awake(PHONE); sh(PHONE, "wm", "dismiss-keyguard")
 sh(PHONE, "am", "start", "-n", f"{PARENT}/com.eviandalestudios.mustache.parent.MainActivity")
 find(PHONE, "Scan the code", timeout=90); shot(PHONE, "1-welcome")
 parent_page()
-code, _, _ = cv2.QRCodeDetector().detectAndDecode(cv2.imread(shot(PLAYER, "1-pairing")))
+time.sleep(2)  # let the screen settle
+# Not OpenCV's own reader: it misses about 1 in 10 perfect codes.
+code = next((r.text for r in zxingcpp.read_barcodes(cv2.imread(shot(PLAYER, "1-pairing")))), "")
 assert code.startswith("MUSTACHEOS1:"), f"QR code not readable: {code!r}"
 print("ok: QR code reads")
 forward()

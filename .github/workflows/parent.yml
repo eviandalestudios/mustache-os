@@ -76,7 +76,7 @@ jobs:
               'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' ||
               { free -m; df -h .; "$ANDROID_HOME/platform-tools/adb" devices; tail -n 40 player.log phone.log; exit 1; }
           done
-      - run: pip install opencv-python-headless
+      - run: pip install opencv-python-headless zxing-cpp
       - name: Try them together
         run: |
           python3 -u tools/parent-test.py emulator-5554 emulator-5556 apks/app/build/outputs/apk/debug/app-debug.apk \
