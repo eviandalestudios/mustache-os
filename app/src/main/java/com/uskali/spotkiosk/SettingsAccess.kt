@@ -43,6 +43,16 @@ object SettingsAccess {
             runCatching { activity.stopLockTask() }
                 .onFailure { Log.w(AdminReceiver.TAG, "stopLockTask: ${it.message}") }
         }
+        startUnlocked(activity, intent, which, tries = 20)
+    }
+
+    /** Unlocking can take a moment, and Android drops what is started before it's done. */
+    private fun startUnlocked(activity: Activity, intent: Intent, which: SettingsTarget, tries: Int) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        if (tries > 0 && Kiosk.isOwner(activity) && isLocked(activity)) {
+            handler.postDelayed({ startUnlocked(activity, intent, which, tries - 1) }, 50)
+            return
+        }
         runCatching { activity.startActivity(intent) }.onFailure {
             Log.w(AdminReceiver.TAG, "open ${which.name}: ${it.message}")
             Toast.makeText(activity, "Could not open Settings", Toast.LENGTH_SHORT).show()

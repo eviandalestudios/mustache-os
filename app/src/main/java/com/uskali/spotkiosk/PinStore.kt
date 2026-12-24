@@ -12,6 +12,7 @@ import android.view.Window
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
+import com.eviandalestudios.mustache.link.LogEvent
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
@@ -61,6 +62,7 @@ object PinStore {
             p.fails = 0; p.lockUntil = 0L
             return true
         }
+        Controls.log(ctx, LogEvent.Kind.WRONG_PIN)
         val fails = p.fails + 1
         p.fails = fails
         if (fails >= FREE_TRIES) p.lockUntil = SystemClock.elapsedRealtime() + lockMs(fails)
@@ -84,6 +86,7 @@ object PinStore {
  */
 class PinDialogs(private val activity: Activity) {
     private var open: Dialog? = null
+    val isOpen get() = open?.isShowing == true
 
     fun dismiss() { open?.dismiss(); open = null }
 

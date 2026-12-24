@@ -8,6 +8,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.eviandalestudios.mustache.link.LogEvent
 
 /** PIN-gated maintenance screen. Still inside lock task; only our allow-list can be reached from here. */
 class AdminActivity : AppCompatActivity() {
@@ -30,6 +31,8 @@ class AdminActivity : AppCompatActivity() {
         statusSummary = findViewById(R.id.status_summary)
 
         findViewById<View>(R.id.btn_done).setOnClickListener { finish() }
+        if (savedInstanceState == null) Controls.log(this, LogEvent.Kind.MAINTENANCE)
+        row(R.id.row_parent) { startActivity(Intent(this, ParentPhoneActivity::class.java)) }
 
         // Apps
         row(R.id.row_setup) {
@@ -81,9 +84,12 @@ class AdminActivity : AppCompatActivity() {
             refresh()
         }
         row(R.id.row_adb) {
-            if (Kiosk.isAdbLocked(this)) {
+            if (!Kiosk.isAdbOn(this)) {
                 Kiosk.setAdbLocked(this, false)
-                toast("PC connection allowed")
+                // Android's "Allow USB debugging?" question can't show while the player is locked.
+                SettingsAccess.beginWindow(this)
+                runCatching { stopLockTask() }
+                toast("Plug in the PC and tap Allow when Android asks. Press Home to lock again.", long = true)
                 refresh()
             } else confirm(
                 "Turn off PC connection?",
@@ -167,8 +173,9 @@ class AdminActivity : AppCompatActivity() {
             if (prefs.mode == Prefs.Mode.SHELL) "HOME SCREEN" else "OPEN APP",
             R.color.mo_play)
         text(R.id.val_find, if (prefs.findMyPlayer) "ON" else "OFF", R.color.mo_text_2)
-        val adbLocked = Kiosk.isAdbLocked(this)
-        text(R.id.val_adb, if (adbLocked) "OFF" else "ON", R.color.mo_text_2)
+        val phones = Controls.phones(this).size
+        text(R.id.val_parent, if (phones == 0) "NONE" else "$phones", R.color.mo_text_2)
+        text(R.id.val_adb, if (Kiosk.isAdbOn(this)) "ON" else "OFF", R.color.mo_text_2)
         text(R.id.val_details, if (info.visibility == View.VISIBLE) "HIDE" else "SHOW", R.color.mo_text_2)
 
         info.text = """
@@ -177,7 +184,7 @@ class AdminActivity : AppCompatActivity() {
             mode: ${prefs.mode}
             setup mode: ${if (setupMs > 0) "ON ($setupMin min left)" else "off"}
             lock task: ${am.lockTaskModeState}  (0=none 1=locked 2=pinned)
-            usb debugging blocked: $adbLocked
+            usb debugging: ${if (Kiosk.isAdbOn(this)) "on" else "off"}, blocked: ${Kiosk.isAdbLocked(this)}
             version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})
             android: ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})
             device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}

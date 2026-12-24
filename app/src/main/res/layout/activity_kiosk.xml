@@ -168,6 +168,21 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Apps a parent added from the phone -->
+        <HorizontalScrollView
+            android:id="@+id/row_more"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:scrollbars="none"
+            android:visibility="gone">
+            <LinearLayout
+                android:id="@+id/more_apps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
         <!-- Wi-Fi / Bluetooth -->
         <LinearLayout
             android:layout_width="match_parent"

@@ -30,7 +30,7 @@ if (-not (Test-Path $keystore)) { throw "No keystore at $keystore. Make one firs
 if (-not $storePw) { throw "MOS_STORE_PASSWORD is not set in $props." }
 
 if ($VersionCode -le 0) { $VersionCode = [int]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() / 3600) }
-& "$PSScriptRoot\build.ps1" "-PversionCode=$VersionCode" assembleRelease
+& "$PSScriptRoot\build.ps1" "-PversionCode=$VersionCode" :app:assembleRelease
 if ($LASTEXITCODE -ne 0) { throw "Build failed." }
 
 $apk = Join-Path $root "app\build\outputs\apk\release\app-release.apk"

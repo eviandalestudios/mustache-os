@@ -22,7 +22,7 @@ $root = (Resolve-Path "$PSScriptRoot\..").Path
 # versionCode = minutes since 2026-01-01T00:00Z (always increases, fits in an int until ~year 5000)
 $epoch = New-Object DateTime 2026, 1, 1, 0, 0, 0, ([DateTimeKind]::Utc)
 $vc = [int][math]::Floor(((Get-Date).ToUniversalTime() - $epoch).TotalMinutes)
-$task = if ($Release) { "assembleRelease" } else { "assembleDebug" }
+$task = if ($Release) { ":app:assembleRelease" } else { ":app:assembleDebug" }
 $apk  = if ($Release) { "$root\app\build\outputs\apk\release\app-release.apk" } else { "$root\app\build\outputs\apk\debug\app-debug.apk" }
 
 if (-not $NoBuild) {

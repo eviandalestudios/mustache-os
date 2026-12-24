@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Tries Mustache OS Parent Controls and Mustache OS together, tapping through both like a grown-up would.
+
+Usage: parent-test.py PLAYER_SERIAL PHONE_SERIAL APP.apk PARENT.apk MUSIC.apk SCREENSHOT_DIR [bluetooth]
+Two running emulators. The player must be freshly wiped (no accounts), or Android refuses the
+device owner. The phone reaches the player through the computer: 10.0.2.2 -> adb forward -> player.
+Needs opencv-python-headless and zxing-cpp, to read the QR code off the player's screen.
+"""
+import os, re, subprocess, sys, time
+import xml.etree.ElementTree as ET
+import cv2
+import zxingcpp
+
+PLAYER, PHONE, app, parent, music, shots = sys.argv[1:7]
+BLUETOOTH = "bluetooth" in sys.argv[7:]
+OS, PARENT, MUSIC = "com.uskali.spotkiosk", "com.eviandalestudios.mustacheosparentcontrols", "com.yotoplay.yoto"
+PORT = 47321
+os.makedirs(shots, exist_ok=True)
+
+
+def adb(dev, *args, check=True):
+    r = subprocess.run(["adb", "-s", dev, *args], capture_output=True, text=True, timeout=180)
+    if check and r.returncode:
+        raise RuntimeError(f"adb {args}: {r.stdout}{r.stderr}")
+    return r.stdout + r.stderr
+
+
+def sh(dev, *args, check=False):
+    return adb(dev, "shell", *args, check=check)
+
+
+dump_said = ""
+
+
+def nodes(dev):
+    global dump_said
+    path = "/data/local/tmp/ui.xml"
+    dump_said = sh(dev, f"rm -f {path}; uiautomator dump {path}")
+    xml = adb(dev, "exec-out", "cat", path, check=False)
+    try:
+        return list(ET.fromstring(xml[xml.index("<?xml"):xml.rindex(">") + 1]).iter("node"))
+    except (ValueError, ET.ParseError) as e:
+        dump_said += f" / {e} / {xml[:300]}"
+        return []
+
+
+def said(n):
+    return n.get("text") or n.get("content-desc") or ""
+
+
+def find(dev, text=None, rid=None, timeout=40, scroll=False, last=False):
+    end = time.time() + timeout
+    seen = []
+    while time.time() < end:
+        seen = nodes(dev)
+        for n in reversed(seen) if last else seen:
+            if (text is None or re.search(text, said(n), re.I)) and (rid is None or n.get("resource-id").endswith("/" + rid)):
+                return n
+        if scroll:
+            sh(dev, "input", "swipe", "300", "900", "300", "500", "300")
+        time.sleep(0.5)
+    shot(dev, "not-found")
+    raise AssertionError(f"not on {dev}: text={text} id={rid}; saw {[said(n) for n in seen if said(n)]}; {dump_said}")
+
+
+def tap(dev, *args, **kw):
+    n = find(dev, *args, **kw)
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+    sh(dev, "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+
+
+def shot(dev, name):
+    path = f"{shots}/{'player' if dev == PLAYER else 'phone'}-{name}.png"
+    with open(path, "wb") as f:
+        f.write(subprocess.run(["adb", "-s", dev, "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    return path
+
+
+def until(what, check, timeout=40):
+    end = time.time() + timeout
+    while time.time() < end:
+        if check():
+            print("ok:", what, flush=True)
+            return
+        time.sleep(0.5)
+    shot(PLAYER, "failed"); shot(PHONE, "failed")
+    print([l.strip() for l in sh(PLAYER, "dumpsys", "audio").splitlines() if "state:" in l][:30])
+    print(sh(PLAYER, "dumpsys", "package", MUSIC)[-1500:])
+    raise AssertionError("never happened: " + what)
+
+
+def pin():
+    for d in "123456":
+        tap(PLAYER, rid="key_" + d)
+    time.sleep(1.5)
+
+
+def playing():
+    # The list of players now, not the log of earlier ones further down.
+    return bool(re.search(r"u/pid.*state:started.*USAGE_MEDIA", sh(PLAYER, "dumpsys", "audio")))
+
+
+def suspended(pkg):
+    return "suspended=true" in sh(PLAYER, "dumpsys", "package", pkg)
+
+
+def awake(dev, on=True):
+    sh(dev, "input", "keyevent", "WAKEUP" if on else "SLEEP")
+
+
+def guard_running():
+    return "GuardService" in sh(PLAYER, "dumpsys", "activity", "services", OS)
+
+
+def parent_page():
+    sh(PLAYER, "input", "keyevent", "HOME")
+    n = find(PLAYER, rid="status")
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+    x, y = str((x1 + x2) // 2), str((y1 + y2) // 2)
+    sh(PLAYER, "input", "swipe", x, y, x, y, "1200")
+    find(PLAYER, "Maintenance", rid="pin_title")
+    pin()
+    if any(said(n).lower() == "got it" for n in nodes(PLAYER)):  # the note about old Android versions
+        tap(PLAYER, "^Got it$")
+    tap(PLAYER, "^Parent phone$", rid="title_parent", scroll=True)
+    find(PLAYER, "Pairing code", rid="qr")
+    time.sleep(1)
+
+
+def online(on):
+    """Newer emulators share a Wi-Fi, so without the forward the phone can still reach the player."""
+    if on:
+        forward()
+    else:
+        adb(PLAYER, "forward", "--remove-all")
+    for net in ("wifi", "data"):
+        sh(PLAYER, "svc", net, "enable" if on else "disable")
+
+
+def forward():
+    adb(PLAYER, "forward", f"tcp:{PORT}", f"tcp:{PORT}")
+
+
+def to_home():
+    for _ in range(3):
+        if any("Rules" == said(n).title() for n in nodes(PHONE)):
+            break
+        sh(PHONE, "input", "keyevent", "BACK"); time.sleep(1)
+    sh(PHONE, "input", "swipe", "300", "500", "300", "1100", "200")
+
+
+# ---- Set up both ----
+adb(PLAYER, "install", "-r", app); adb(PLAYER, "install", "-r", music)
+adb(PHONE, "install", "-r", parent)
+# Android 14 says "already some accounts" until it has counted them, a while after it starts.
+until("Mustache OS is device owner", lambda: "Success" in sh(PLAYER, "dpm", "set-device-owner", f"{OS}/.AdminReceiver"), 90)
+sh(PLAYER, "am", "start", "-n", f"{OS}/.KioskActivity")
+find(PLAYER, "Pick 6 digits", timeout=90)
+pin()
+find(PLAYER, "Enter the same 6 digits again")  # not the first dialog on its way out
+pin()
+find(PLAYER, rid="status"); assert not any(n.get("resource-id").endswith("/pin_title") for n in nodes(PLAYER)), "PIN not accepted"
+assert not guard_running(), "the guard runs without a parent phone"
+print("ok: nothing extra runs without a parent phone")
+
+# ---- Pair, with the code read off the screen ----
+awake(PHONE); sh(PHONE, "wm", "dismiss-keyguard")
+sh(PHONE, "am", "start", "-n", f"{PARENT}/com.eviandalestudios.mustache.parent.MainActivity")
+find(PHONE, "Scan the code", timeout=90); shot(PHONE, "1-welcome")
+sh(PHONE, "pm", "grant", PARENT, "android.permission.CAMERA")
+tap(PHONE, "Scan the code"); find(PHONE, "Point the camera"); shot(PHONE, "1-scanner"); print("ok: the scanner opens")
+sh(PHONE, "input", "keyevent", "BACK"); find(PHONE, "Scan the code")
+parent_page()
+time.sleep(2)  # let the screen settle
+# Not OpenCV's own reader: it misses about 1 in 10 perfect codes.
+code = next((r.text for r in zxingcpp.read_barcodes(cv2.imread(shot(PLAYER, "1-pairing")))), "")
+assert code.startswith("MUSTACHEOS1:"), f"QR code not readable: {code!r}"
+print("ok: QR code reads")
+forward()
+sh(PHONE, "am", "start", "-n", f"{PARENT}/com.eviandalestudios.mustache.parent.MainActivity", "--es", "pair", code, "--es", "host", "10.0.2.2")
+find(PHONE, "Extra time"); time.sleep(1); shot(PHONE, "2-home")
+find(PLAYER, "Tap to remove"); shot(PLAYER, "2-paired")
+until("the guard runs once a phone is paired", guard_running)
+sh(PLAYER, "input", "keyevent", "HOME")
+
+# ---- Allow another app: it shows up on the player and opens ----
+tap(PHONE, "^Apps$", scroll=True)
+apps = [m.group(1) for n in nodes(PHONE) if (m := re.match("Allow (.+)", said(n)))]
+extra = next(a for a in apps if a not in ("Test music", "Spotify", "Yoto"))
+tap(PHONE, f"^Allow {re.escape(extra)}$")
+find(PLAYER, f"^{re.escape(extra)}$", rid="app_label")
+print("ok: allowed", extra); time.sleep(1); shot(PHONE, "3-apps"); shot(PLAYER, "3-extra-app")
+tap(PLAYER, f"^{re.escape(extra)}$", rid="app_label")
+until("the added app opens", lambda: not any(n.get("resource-id").endswith("/tile_yoto") for n in nodes(PLAYER)))
+tap(PHONE, f"^Allow {re.escape(extra)}$")
+find(PLAYER, rid="tile_yoto")
+print("ok: taking the app away again closes it")
+to_home()
+
+# ---- Music with the screen off counts, and pause stops it ----
+tap(PLAYER, rid="tile_yoto")
+until("music plays", playing)
+find(PHONE, "Using Test music")
+awake(PLAYER, False); time.sleep(65)
+find(PHONE, r"^[1-9]\d* min$"); print("ok: listening with the screen off counts")
+shot(PHONE, "4-playing")
+tap(PHONE, "Pause the player now")
+until("pause stops the music", lambda: not playing())
+until("the app is suspended", lambda: suspended(MUSIC))
+awake(PLAYER); find(PLAYER, rid="tile_yoto"); shot(PLAYER, "4-paused"); shot(PHONE, "5-paused")
+tap(PLAYER, rid="tile_yoto"); time.sleep(3)
+assert not playing(); find(PLAYER, rid="tile_yoto"); print("ok: a paused app doesn't open")
+
+# ---- The player follows the rules after a restart, without the phone ----
+addresses = re.findall(r"inet (10\.[\d.]+|192\.[\d.]+)", sh(PLAYER, "ip", "-4", "addr"))
+print("player addresses:", addresses, "straight from the phone:",
+      [sh(PHONE, f"nc -w 2 {a} {PORT} < /dev/null; echo {a} $?").strip() for a in addresses])
+# Android saves a suspension 10 seconds late, so restart at once: the pause must hold anyway.
+tap(PHONE, "Let it play again"); until("it plays again", lambda: not suspended(MUSIC)); time.sleep(12)
+tap(PHONE, "Pause the player now"); until("paused just before the restart", lambda: suspended(MUSIC))
+online(False)
+sh(PLAYER, "reboot"); time.sleep(8)
+adb(PLAYER, "wait-for-device")
+def booted():
+    try:  # a shell opened while the player goes down can hang
+        return "1" == subprocess.run(["adb", "-s", PLAYER, "shell", "getprop", "sys.boot_completed"],
+                                     capture_output=True, text=True, timeout=10).stdout.strip()
+    except subprocess.TimeoutExpired:
+        return False
+until("player restarted", booted, 240)
+find(PLAYER, rid="tile_yoto", timeout=120)
+until("the guard comes back by itself", guard_running, 60)
+until("still paused after a restart", lambda: suspended(MUSIC), 20)
+
+# ---- Changes made while out of reach arrive later ----
+find(PHONE, "Out of reach")
+tap(PHONE, "Let it play again"); find(PHONE, "changes are kept here"); shot(PHONE, "6-waiting")
+online(True)
+until("the waiting change arrives", lambda: not suspended(MUSIC), 60)
+
+# ---- Bedtime, with the screen off ----
+tap(PHONE, "^Time limits and bedtime$", scroll=True)
+tap(PHONE, "^Monday to Friday$"); shot(PHONE, "7-limit"); tap(PHONE, "^1 h$")
+tap(PHONE, "^Bedtime$", scroll=True, last=True); find(PHONE, "Nothing plays from"); time.sleep(1); shot(PHONE, "8-time")
+adb(PLAYER, "root"); time.sleep(3); adb(PLAYER, "wait-for-device"); forward()
+sh(PLAYER, "settings", "put", "global", "auto_time", "0")
+day = time.strftime("%m%d", time.gmtime())
+sh(PLAYER, f"date {day}1200$(date +%Y).00"); time.sleep(2)
+sh(PLAYER, "input", "keyevent", "HOME"); tap(PLAYER, rid="tile_yoto")
+until("music plays before bedtime", playing)
+awake(PLAYER, False)
+sh(PLAYER, f"date {day}1959$(date +%Y).30"); time.sleep(12)
+assert playing(), "stopped before bedtime"
+until("bedtime stops the music at 8:00", lambda: not playing(), 60)
+awake(PLAYER); find(PLAYER, rid="tile_yoto"); shot(PLAYER, "8-bedtime")
+to_home(); find(PHONE, "^Bedtime$", timeout=20); shot(PHONE, "9-bedtime")
+tap(PHONE, "^15 min$", scroll=True)
+until("extra time opens the apps again", lambda: not suspended(MUSIC))
+
+# ---- Activity ----
+tap(PHONE, "^Activity$", scroll=True)
+find(PHONE, "stopped: (bedtime|paused)", scroll=True); shot(PHONE, "10-activity")
+print("ok: activity log")
+to_home()
+
+# ---- Bluetooth instead of Wi-Fi ----
+if BLUETOOTH:
+    sh(PLAYER, "svc", "bluetooth", "enable"); sh(PHONE, "svc", "bluetooth", "enable")
+    for p in ("BLUETOOTH_SCAN", "BLUETOOTH_CONNECT"):
+        sh(PHONE, "pm", "grant", PARENT, "android.permission." + p)
+    tap(PHONE, "^This player$", scroll=True); tap(PHONE, "^Bluetooth$", last=True)
+    time.sleep(8); shot(PHONE, "11-bluetooth"); to_home()
+    online(False)
+    find(PHONE, "Connected with Bluetooth", timeout=90); shot(PHONE, "12-over-bluetooth")
+    tap(PHONE, "Pause the player now")
+    until("pause over Bluetooth", lambda: suspended(MUSIC), 60)
+    tap(PHONE, "Let it play again")
+    until("and play again", lambda: not suspended(MUSIC), 60)
+    online(True)
+
+# ---- Remove ----
+tap(PHONE, "^This player$", scroll=True); tap(PHONE, "Remove this player", scroll=True); tap(PHONE, "^Remove$")
+find(PHONE, "Scan the code")
+until("removing the phone ends the guard", lambda: not guard_running())
+assert not suspended(MUSIC)
+for dev, pkg in ((PLAYER, OS), (PHONE, PARENT)):
+    crash = adb(dev, "logcat", "-d", "-b", "crash", check=False)
+    assert pkg not in crash, crash
+print("ok: no crashes")
