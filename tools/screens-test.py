@@ -91,15 +91,20 @@ def open_maintenance():
     find("^Maintenance$")
 
 
+def media(args):
+    """Android 9 has it as "media", newer Android as "cmd media_session"."""
+    return sh(f"if [ -e /system/bin/media ]; then media volume --stream 3 {args}; else cmd media_session volume --stream 3 {args}; fi")
+
+
 def volume():
-    out = sh("media volume --stream 3 --get")
+    out = media("--get")
     m = re.search(r"volume is (\d+)", out)
     assert m, out
     return int(m.group(1))
 
 
 def loud():
-    sh("media volume --stream 3 --set 15")
+    media("--set 15")
 
 
 def until(what, check, timeout=20):
@@ -165,7 +170,7 @@ loud(); until("it can't go over", lambda: volume() == 9)
 for _ in range(4):
     sh("input keyevent VOLUME_UP")
 time.sleep(2); assert volume() == 9, volume()
-sh("media volume --stream 3 --set 4"); time.sleep(2)
+media("--set 4"); time.sleep(2)
 assert volume() == 4, "a lower volume must stay"
 print("ok: buttons can't go over, lower stays")
 assert "47321" not in sh("cat /proc/net/tcp /proc/net/tcp6") and "B8D9" not in sh("cat /proc/net/tcp /proc/net/tcp6"), "listens on the network without a parent phone"
@@ -207,7 +212,7 @@ turn(0)
 check_home("home-back-upright")
 
 # ---- After a restart ----
-sh("media volume --stream 3 --set 4")
+media("--set 4")
 adb("reboot"); time.sleep(8); adb("wait-for-device")
 def booted():
     try:  # a shell opened while the player goes down can hang
