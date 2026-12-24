@@ -147,8 +147,10 @@ def turn(rotation):
 
 def check_home(name):
     """Everything is on the screen and nothing lies on top of anything else."""
+    find(rid="clock", timeout=10)
     time.sleep(1); shot(name)
-    all_ = nodes()
+    # Android 9 now and then answers with an empty screen; ask again then.
+    all_ = nodes() or nodes() or nodes()
     w, h = (H, W) if TABLET and side == "sideways" else (W, H)
     got = {r: box(n) for r in ("clock", "date", "tile_spotify", "row_more", "btn_wifi", "btn_bluetooth", "status") for n in all_ if is_(n, r)}
     for r in ("clock", "date", "tile_spotify", "btn_wifi", "btn_bluetooth", "status"):

@@ -302,7 +302,7 @@ until("Parent Controls turns dark with the phone", lambda: corner() == (0x0F, 0x
 find(PHONE, "Extra time")
 tap(PHONE, "^Apps$", scroll=True); time.sleep(1); shot(PHONE, "14-dark-apps"); to_home()
 tap(PHONE, "^Time limits and bedtime$", scroll=True); tap(PHONE, "^Monday to Friday$"); time.sleep(1); shot(PHONE, "15-dark-limit")
-tap(PHONE, "^Cancel$"); shot(PHONE, "16-dark-time")
+tap(PHONE, "^Cancel$"); time.sleep(1); shot(PHONE, "16-dark-time")
 tap(PHONE, "^Starts$", scroll=True); time.sleep(1); shot(PHONE, "17-dark-clock"); sh(PHONE, "input", "keyevent", "BACK"); to_home()
 tap(PHONE, "^Activity$", scroll=True); time.sleep(2); shot(PHONE, "18-dark-activity"); to_home()
 
