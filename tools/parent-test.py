@@ -204,7 +204,8 @@ tap(PHONE, f"^Allow {re.escape(extra)}$")
 find(PLAYER, f"^{re.escape(extra)}$", rid="app_label")
 print("ok: allowed", extra); time.sleep(1); shot(PHONE, "3-apps"); shot(PLAYER, "3-extra-app")
 # A new app starts with nothing extra. Give this one all it asks for, so it opens like any app.
-find(PHONE, "Uses nothing extra|May use"); tap(PHONE, f"^{re.escape(extra)}$"); time.sleep(2)
+# (An app that asks for nothing, like a calculator, has no such choice: then nothing opens here.)
+time.sleep(3); tap(PHONE, f"^{re.escape(extra)}$"); time.sleep(2)
 switches = [n for n in nodes(PHONE) if said(n).endswith(f" for {extra}")]
 for n in switches:
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))

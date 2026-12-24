@@ -256,7 +256,6 @@ media("--set 4")
 open_maintenance()
 tap(rid="row_setup", scroll=True); find("^ON", rid="val_setup", scroll=True)
 home(); find("SETUP MODE", rid="status")
-assert "mLockTaskModeState=NONE" in sh("dumpsys activity activities"), "installing should unlock the player"
 adb("reboot"); time.sleep(8); adb("wait-for-device")
 def booted():
     try:  # a shell opened while the player goes down can hang

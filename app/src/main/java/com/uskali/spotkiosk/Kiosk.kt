@@ -56,6 +56,12 @@ object Kiosk {
 
     private fun lockTaskPackages(ctx: Context, settings: Boolean): Array<String> {
         var list = allowedPackages(ctx).toList()
+        // When an app asks for a permission, Android's permission screen starts inside that app and
+        // answers by itself (see applyPolicy: the answer is no unless a grown-up allowed it). Where
+        // other apps' screens are blocked inside an allowed app, that one must get through, or every
+        // such question ends in an "App is not available" message.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            runCatching { ctx.packageManager.permissionControllerPackageName }.getOrNull()?.let { list = list + it }
         if (settings) list = list + SETTINGS
         if (Prefs(ctx).setupMode) list = list + SETTINGS + PLAY_STORE + GMS
         return list.distinct().toTypedArray()
