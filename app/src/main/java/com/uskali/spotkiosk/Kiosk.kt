@@ -434,6 +434,7 @@ object Kiosk {
     fun relinquish(ctx: Context) {
         if (!isOwner(ctx)) return
         val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
+        VolumeLimit.set(ctx, VolumeLimit.NONE)
         Controls.clear(ctx)
         (ALWAYS_RESTRICTIONS + CLEARED_RESTRICTIONS + INSTALL_RESTRICTIONS + UserManager.DISALLOW_DEBUGGING_FEATURES)
             .distinct().forEach { dpm.clearUserRestriction(admin, it) }

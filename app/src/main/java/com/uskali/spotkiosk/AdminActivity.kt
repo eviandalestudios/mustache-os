@@ -7,11 +7,10 @@ import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import com.eviandalestudios.mustache.link.LogEvent
 
 /** PIN-gated maintenance screen. Still inside lock task; only our allow-list can be reached from here. */
-class AdminActivity : AppCompatActivity() {
+class AdminActivity : KioskScreen() {
 
     private lateinit var prefs: Prefs
     private lateinit var info: TextView
@@ -53,10 +52,14 @@ class AdminActivity : AppCompatActivity() {
             else startActivity(i)
         }
         row(R.id.row_target) { chooseTarget() }
+        row(R.id.row_extra) { chooseApps() }
         row(R.id.row_update) {
             val s = Updater.state
             if (s is Updater.State.Available) offerUpdate(s.release) else Updater.check()
         }
+
+        // Sound
+        row(R.id.row_volume) { chooseVolume() }
 
         // Home screen
         row(R.id.row_mode) {
@@ -169,6 +172,10 @@ class AdminActivity : AppCompatActivity() {
 
         text(R.id.val_setup, if (setupMs > 0) "ON · $setupMin MIN" else "OFF", if (setupMs > 0) R.color.mo_warn else R.color.mo_text_2)
         text(R.id.val_target, targetName, R.color.mo_text_2)
+        val more = Controls.extraApps(this).size
+        text(R.id.val_extra, if (more == 0) "NONE" else "$more", R.color.mo_text_2)
+        val loudest = VolumeLimit.percent(this)
+        text(R.id.val_volume, if (loudest == VolumeLimit.NONE) "NONE" else "$loudest%", R.color.mo_text_2)
         text(R.id.val_mode,
             if (prefs.mode == Prefs.Mode.SHELL) "HOME SCREEN" else "OPEN APP",
             R.color.mo_play)
@@ -257,6 +264,35 @@ class AdminActivity : AppCompatActivity() {
         )
     }
 
+    /** Which installed apps get a tile. Each tick counts at once. */
+    private fun chooseApps() {
+        val apps = Controls.installedApps(this).filter { it.pkg != prefs.targetPackage }
+        if (apps.isEmpty()) { toast("No other apps are installed yet"); return }
+        show(
+            AlertDialog.Builder(this)
+                .setTitle("Apps on the home screen")
+                .setMultiChoiceItems(apps.map { it.label }.toTypedArray(), apps.map { it.allowed }.toBooleanArray()) { _, i, on ->
+                    Controls.setAllowed(this, apps[i].pkg, on)
+                    refresh()
+                }
+                .setPositiveButton("Done", null)
+        )
+    }
+
+    private fun chooseVolume() {
+        val names = VolumeLimit.CHOICES.map { if (it == VolumeLimit.NONE) "No limit" else "$it%" }
+        show(
+            AlertDialog.Builder(this)
+                .setTitle("How loud can it go?")
+                .setSingleChoiceItems(names.toTypedArray(), VolumeLimit.CHOICES.indexOf(VolumeLimit.percent(this))) { d, i ->
+                    VolumeLimit.set(this, VolumeLimit.CHOICES[i])
+                    d.dismiss()
+                    refresh()
+                }
+                .setNegativeButton("Cancel", null)
+        )
+    }
+
     private fun setTarget(pkg: String) {
         prefs.targetPackage = pkg // clears the policy stamp
         Kiosk.applyPolicy(this)   // refresh lock-task allow-list (no-op while setup mode is on)
@@ -271,7 +307,7 @@ class AdminActivity : AppCompatActivity() {
 
     private fun show(b: AlertDialog.Builder) {
         dialog?.dismiss()
-        dialog = b.show()
+        dialog = showDialog(b)
     }
 
     private fun toast(msg: String, long: Boolean = false) =

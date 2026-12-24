@@ -120,6 +120,7 @@ def parent_page():
     sh(PLAYER, "input", "swipe", x, y, x, y, "1200")
     find(PLAYER, "Maintenance", rid="pin_title")
     pin()
+    find(PLAYER, "^(Done|Got it)$"); time.sleep(1)  # checking the PIN takes a moment, and the note comes on top
     if any(said(n).lower() == "got it" for n in nodes(PLAYER)):  # the note about old Android versions
         tap(PLAYER, "^Got it$")
     tap(PLAYER, "^Parent phone$", rid="title_parent", scroll=True)
@@ -256,6 +257,19 @@ awake(PLAYER); find(PLAYER, rid="tile_yoto"); shot(PLAYER, "8-bedtime")
 to_home(); find(PHONE, "^Bedtime$", timeout=20); shot(PHONE, "9-bedtime")
 tap(PHONE, "^15 min$", scroll=True)
 until("extra time opens the apps again", lambda: not suspended(MUSIC))
+
+# ---- Volume limit ----
+def media(args):
+    """Android 9 has it as "media", newer Android as "cmd media_session"."""
+    return sh(PLAYER, f"if [ -e /system/bin/media ]; then media volume --stream 3 {args}; else cmd media_session volume --stream 3 {args}; fi")
+def volume():
+    return int(re.search(r"volume is (\d+)", media("--get")).group(1))
+to_home(); tap(PHONE, "^This player$", scroll=True); tap(PHONE, "^Volume limit$", scroll=True)
+find(PHONE, "^40%$"); shot(PHONE, "9-volume"); tap(PHONE, "^40%$"); find(PHONE, "^Up to 40%$")
+media("--set 15")
+until("the volume limit from the phone holds", lambda: volume() == 6)
+tap(PHONE, "^Volume limit$"); tap(PHONE, "^No limit$", last=True); time.sleep(3)
+to_home()
 
 # ---- Activity ----
 tap(PHONE, "^Activity$", scroll=True)

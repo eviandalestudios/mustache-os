@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen part, shared by the player and tablet layouts. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Wi-Fi / Bluetooth -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="32dp"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+        <Button
+            android:id="@+id/btn_wifi"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_outline_btn"
+            android:text="Wi-Fi"
+            android:textAllCaps="false"
+            android:textColor="@color/mo_text_2"
+            android:textSize="11sp"
+            android:letterSpacing="0.02"
+            android:fontFamily="@font/atkinson_bold"
+            android:minHeight="0dp"
+            android:minWidth="0dp"
+            android:padding="0dp" />
+        <Button
+            android:id="@+id/btn_bluetooth"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_outline_btn"
+            android:text="Bluetooth"
+            android:textAllCaps="false"
+            android:textColor="@color/mo_text_2"
+            android:textSize="11sp"
+            android:letterSpacing="0.02"
+            android:fontFamily="@font/atkinson_bold"
+            android:minHeight="0dp"
+            android:minWidth="0dp"
+            android:padding="0dp" />
+    </LinearLayout>
+</merge>

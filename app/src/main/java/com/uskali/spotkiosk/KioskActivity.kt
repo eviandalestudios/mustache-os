@@ -16,7 +16,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.addCallback
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.text.buildSpannedString
 import androidx.core.text.color
 import com.eviandalestudios.mustache.link.Block
@@ -35,7 +34,7 @@ import com.eviandalestudios.mustache.link.Block
  * Maintenance entry (PIN): long-press the status line, or tap the invisible
  * top-end corner 5 times within 2 s.
  */
-class KioskActivity : AppCompatActivity() {
+class KioskActivity : KioskScreen() {
 
     private lateinit var prefs: Prefs
     private lateinit var status: TextView
@@ -172,7 +171,7 @@ class KioskActivity : AppCompatActivity() {
         val yoto = Kiosk.isYotoInstalled(this) && yotoBlock != Block.NOT_ALLOWED
         findViewById<View>(R.id.tile_twirl).alpha = if (twirlBlock == null) 1f else 0.4f
         findViewById<View>(R.id.tile_yoto).alpha = if (yotoBlock == null) 1f else 0.4f
-        renderMoreApps()
+        val more = renderMoreApps()
         findViewById<View>(R.id.tile_twirl).visibility = if (twirl) View.VISIBLE else View.GONE
         // Second-row tiles share the row; either fills it alone, the row goes when both are absent.
         val yotoTile = findViewById<View>(R.id.tile_yoto)
@@ -181,6 +180,13 @@ class KioskActivity : AppCompatActivity() {
             if (twirl) (6 * resources.displayMetrics.density).toInt() else 0
         yotoTile.requestLayout()
         findViewById<View>(R.id.row_apps).visibility = if (twirl || yoto) View.VISIBLE else View.GONE
+        // Every app switched off: say so instead of showing an empty screen.
+        if (targetBlock == Block.NOT_ALLOWED && !twirl && !yoto && !more) {
+            tile.visibility = View.VISIBLE
+            tile.setBackgroundResource(R.drawable.bg_tile_dim)
+            glyph.imageTintList = ColorStateList.valueOf(getColor(R.color.mo_text_dim))
+            label.text = "No apps right now"; label.setTextColor(getColor(R.color.mo_text_2))
+        }
         findViewById<View>(R.id.setup_hint).visibility =
             if (PinStore.hasPin(this)) View.GONE else View.VISIBLE
         status.setTextColor(getColor(if (spotify) R.color.mo_text_mono else R.color.mo_warn))
@@ -205,20 +211,43 @@ class KioskActivity : AppCompatActivity() {
         }
     }
 
-    /** Apps a parent added from the phone: one row that scrolls sideways, however many there are. */
-    private fun renderMoreApps() {
-        val row = findViewById<LinearLayout>(R.id.more_apps)
-        row.removeAllViews()
+    /**
+     * Apps added by a grown-up. A small player has one row that scrolls sideways; a tablet has rows
+     * of [TILES_PER_ROW], and shows half a row more when there is something to scroll to.
+     */
+    private fun renderMoreApps(): Boolean {
+        val box = findViewById<LinearLayout>(R.id.more_apps)
+        val grid = box.orientation == LinearLayout.VERTICAL
+        box.removeAllViews()
+        var row = box
+        var count = 0
         for (pkg in Controls.extraApps(this)) {
             val info = runCatching { packageManager.getApplicationInfo(pkg, 0) }.getOrNull() ?: continue
+            if (grid && count % TILES_PER_ROW == 0) row = LinearLayout(this).also {
+                box.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            }
             val tile = layoutInflater.inflate(R.layout.tile_app, row, false)
+            if (grid) (tile.layoutParams as LinearLayout.LayoutParams).apply {
+                width = 0; weight = 1f; bottomMargin = marginEnd
+                if (count % TILES_PER_ROW == TILES_PER_ROW - 1) marginEnd = 0
+            }
             tile.findViewById<ImageView>(R.id.app_icon).setImageDrawable(info.loadIcon(packageManager))
             tile.findViewById<TextView>(R.id.app_label).text = info.loadLabel(packageManager)
             tile.alpha = if (Controls.block(this, pkg) == null) 1f else 0.4f
             tile.setOnClickListener { open(pkg, packageManager.getLaunchIntentForPackage(pkg)) }
             row.addView(tile)
+            count++
         }
-        findViewById<View>(R.id.row_more).visibility = if (row.childCount > 0) View.VISIBLE else View.GONE
+        // Empty places at the end of the last row, so its tiles are as wide as the others.
+        if (grid) while (row.childCount in 1 until TILES_PER_ROW) row.addView(View(this),
+            LinearLayout.LayoutParams(0, 0, 1f).apply { if (row.childCount < TILES_PER_ROW - 1) marginEnd = (6 * resources.displayMetrics.density).toInt() })
+        val scroller = findViewById<View>(R.id.row_more)
+        scroller.visibility = if (count > 0) View.VISIBLE else View.GONE
+        if (grid) {
+            val rows = minOf(box.childCount.toFloat(), 2.5f)
+            scroller.layoutParams = scroller.layoutParams.apply { height = (rows * TILE_ROW_DP * resources.displayMetrics.density).toInt() }
+        }
+        return count > 0
     }
 
     /** Every app start from the home screen comes through here, so the parent's rules can't be missed. */
@@ -289,5 +318,7 @@ class KioskActivity : AppCompatActivity() {
         private val bounces = ArrayDeque<Long>()
         private var parked = false
         private var askedForPin = false
+        private const val TILES_PER_ROW = 4
+        private const val TILE_ROW_DP = 68 // tile_app: 62 high and a 6 gap
     }
 }

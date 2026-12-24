@@ -1,6 +1,11 @@
 package com.uskali.spotkiosk
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -8,7 +13,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 
 /**
  * Base for the Mustache OS Wi-Fi and Bluetooth pages. These replace the system Settings pages the
@@ -17,7 +22,7 @@ import androidx.appcompat.app.AppCompatActivity
  *
  * Android's own pages are still one tap away under "More options", behind the grown-ups PIN.
  */
-abstract class ConnectActivity : AppCompatActivity() {
+abstract class ConnectActivity : KioskScreen() {
 
     protected abstract val pageTitle: String
     protected abstract val settingsTarget: SettingsTarget
@@ -64,7 +69,19 @@ abstract class ConnectActivity : AppCompatActivity() {
         super.onStart()
         // Android only reports nearby networks and devices while location is on. Turn it on just
         // while this page is open (unless "Find my player" keeps it on anyway).
+        ContextCompat.registerReceiver(this, locationOn, IntentFilter(LocationManager.MODE_CHANGED_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
         Kiosk.setScanLocation(this, true)
+        window.decorView.postDelayed(lookAgain, 1_000)
+    }
+
+    /**
+     * Location comes on a moment after we ask for it, and until then Android refuses to list
+     * anything. On the Tab A7 Lite it can even refuse just after it said location is on.
+     */
+    protected open fun onLocationReady() = render()
+    private val lookAgain = Runnable { onLocationReady() }
+    private val locationOn = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = onLocationReady()
     }
 
     override fun onResume() {
@@ -77,6 +94,8 @@ abstract class ConnectActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        window.decorView.removeCallbacks(lookAgain)
+        runCatching { unregisterReceiver(locationOn) }
         Kiosk.setScanLocation(this, false)
         // Leaving (Home, or grown-ups opened Android settings): don't linger in the back stack.
         if (!isChangingConfigurations) finish()
@@ -144,18 +163,16 @@ abstract class ConnectActivity : AppCompatActivity() {
 
     protected fun confirm(title: String, message: String?, action: String, onYes: () -> Unit) {
         dialog?.dismiss()
-        dialog = AlertDialog.Builder(this).setTitle(title).apply { if (message != null) setMessage(message) }
+        dialog = showDialog(AlertDialog.Builder(this).setTitle(title).apply { if (message != null) setMessage(message) }
             .setPositiveButton(action) { _, _ -> onYes() }
-            .setNegativeButton("Cancel", null)
-            .show()
+            .setNegativeButton("Cancel", null))
     }
 
     protected fun choose(title: String, options: List<Pair<String, () -> Unit>>) {
         dialog?.dismiss()
-        dialog = AlertDialog.Builder(this).setTitle(title)
+        dialog = showDialog(AlertDialog.Builder(this).setTitle(title)
             .setItems(options.map { it.first }.toTypedArray()) { _, i -> options[i].second() }
-            .setNegativeButton("Cancel", null)
-            .show()
+            .setNegativeButton("Cancel", null))
     }
 
     protected fun toast(msg: String, long: Boolean = false) =

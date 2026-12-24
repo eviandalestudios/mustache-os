@@ -16,6 +16,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import com.eviandalestudios.mustache.link.AppInfo
+import com.eviandalestudios.mustache.link.AppRule
 import com.eviandalestudios.mustache.link.Block
 import com.eviandalestudios.mustache.link.DayUsage
 import com.eviandalestudios.mustache.link.LinkJson
@@ -102,6 +103,16 @@ object Controls {
     }
 
     fun block(ctx: Context, pkg: String): Block? = synchronized(lock) { verdict(ctx).block(pkg) }
+
+    /** Maintenance adds or removes an app. The same rule the parent phone changes, so both always agree. */
+    fun setAllowed(ctx: Context, pkg: String, on: Boolean) { synchronized(lock) {
+        val r = rules(ctx)
+        saveRules(ctx, r.copy(rev = r.rev + 1, apps = r.apps + (pkg to AppRule(on, r.apps[pkg]?.limitMin))))
+        log(ctx, LogEvent.Kind.RULES_CHANGED, "Maintenance")
+        enforce(ctx)
+        GuardService.poke()
+        changed()
+    } }
 
     /** Allowed by a parent on top of the usual ones: they get their own tiles. */
     fun extraApps(ctx: Context): List<String> {
@@ -193,7 +204,7 @@ object Controls {
         if (!Kiosk.isOwner(ctx) || !Kiosk.userSetupComplete(ctx)) return
         val p = sp(ctx)
         val noted = p.getStringSet("suspended", emptySet())!!.toSet()
-        if (phones(ctx).isEmpty() && noted.isEmpty()) return
+        if (phones(ctx).isEmpty() && noted.isEmpty() && rules(ctx).apps.isEmpty()) return
         val dpm = Kiosk.dpm(ctx); val admin = AdminReceiver.component(ctx); val pm = ctx.packageManager
         val v = verdict(ctx)
 
@@ -372,6 +383,11 @@ object Controls {
                 write(ctx, LogEvent(System.currentTimeMillis(), LogEvent.Kind.TIME_GIVEN, seconds = ms / 1000, by = phone.name))
                 applied(ctx)
             }
+            is Request.SetVolumeLimit -> {
+                VolumeLimit.set(ctx, request.percent)
+                log(ctx, LogEvent.Kind.RULES_CHANGED, phone.name)
+                Reply.Status(status(ctx))
+            }
             Request.GetLog -> Reply.Log(readLog(ctx))
             Request.Unpair -> { removePhone(ctx, id); Reply.Done }
         }
@@ -388,23 +404,28 @@ object Controls {
     private fun neverAllowed(ctx: Context) =
         setOf(ctx.packageName, Kiosk.PLAY_STORE, "com.android.settings", "com.google.android.gms", "com.google.android.packageinstaller")
 
-    private fun status(ctx: Context): PlayerStatus {
+    /** Every app a grown-up can choose from. */
+    fun installedApps(ctx: Context): List<AppInfo> = synchronized(lock) {
         val v = verdict(ctx); val pm = ctx.packageManager
         // MATCH_UNINSTALLED_PACKAGES: also the installed apps Mustache OS keeps hidden.
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = pm.queryIntentActivities(launcher, PackageManager.MATCH_UNINSTALLED_PACKAGES)
+        pm.queryIntentActivities(launcher, PackageManager.MATCH_UNINSTALLED_PACKAGES)
             .distinctBy { it.activityInfo.packageName }
             .filter { it.activityInfo.packageName !in neverAllowed(ctx) }
             .map { val pkg = it.activityInfo.packageName; AppInfo(pkg, it.loadLabel(pm).toString(), v.allowed(pkg), v.block(pkg)) }
             .sortedBy { it.label.lowercase() }
+    }
+
+    private fun status(ctx: Context): PlayerStatus {
         val battery = ctx.getSystemService(BatteryManager::class.java)
         return PlayerStatus(
             model = Build.MODEL, version = BuildConfig.VERSION_NAME,
             batteryPercent = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY),
             charging = battery.isCharging,
-            rules = rules(ctx), apps = apps, inUse = active, usage = usage(ctx),
+            rules = rules(ctx), apps = installedApps(ctx), inUse = active, usage = usage(ctx),
             freeUntil = freeUntil(ctx), now = System.currentTimeMillis(), unlocked = unlocked(ctx),
             bluetoothProblem = BluetoothLink.problem(ctx),
+            volumeLimit = VolumeLimit.percent(ctx),
         )
     }
 }

@@ -4,10 +4,10 @@ name: Android
 
 on:
   pull_request:
-    paths: ["app/**", "*.gradle.kts", "gradle/**", "VERSION", "tools/update-test.py", ".github/workflows/android.yml"]
+    paths: ["app/**", "link/**", "*.gradle.kts", "gradle/**", "VERSION", "tools/update-test.py", "tools/screens-test.py", ".github/workflows/android.yml"]
   push:
     branches: [main]
-    paths: ["app/**", "*.gradle.kts", "gradle/**", "VERSION", "tools/update-test.py", ".github/workflows/android.yml"]
+    paths: ["app/**", "link/**", "*.gradle.kts", "gradle/**", "VERSION", "tools/update-test.py", "tools/screens-test.py", ".github/workflows/android.yml"]
   workflow_dispatch:
 
 permissions:
@@ -87,4 +87,51 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: update-api${{ matrix.api }}
+          path: screenshots
+
+  screens:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 28, size: 480x800, density: 240 } # G7
+          - { api: 33, size: 800x1340, density: 213 } # Galaxy Tab A7 Lite
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: apks
+          path: apks
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          # The runner sets XDG_CONFIG_HOME, which makes avdmanager and the emulator look in different places.
+          mkdir -p screenshots "$HOME/avd" && export ANDROID_AVD_HOME="$HOME/avd"
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          IMAGE="system-images;android-${{ matrix.api }};default;x86_64"
+          yes | "$SDK/sdkmanager" emulator platform-tools "$IMAGE" > /dev/null
+          echo no | "$SDK/avdmanager" create avd -n test -k "$IMAGE" -d "Nexus 5"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect > screenshots/emulator.log 2>&1 &
+          EMULATOR=$!
+          adb() { timeout 20 "$ANDROID_HOME/platform-tools/adb" "$@"; }
+          for _ in $(seq 120); do
+            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && exit 0
+            kill -0 $EMULATOR || break
+            sleep 5
+          done
+          cat screenshots/emulator.log; exit 1
+      - name: Try the screens
+        run: python3 -u tools/screens-test.py apks/old.apk ${{ matrix.size }} ${{ matrix.density }} screenshots
+      - if: always()
+        run: adb logcat -d > screenshots/logcat.txt || true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens-api${{ matrix.api }}
           path: screenshots

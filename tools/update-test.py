@@ -150,19 +150,19 @@ before = version()
 serve(old, before)
 open_maintenance()
 tap(find(rid="row_update", scroll=True))
-find("This is the latest version", rid="hint_update")
+find("This is the latest version", rid="hint_update", scroll=True)
 shot("up-to-date")
 print("ok: nothing newer")
 
 serve(new, "9.0.0", sha="0" * 64)
 update()
-find("download stopped", rid="hint_update")
+find("download stopped", rid="hint_update", scroll=True)
 assert version() == before
 print("ok: damaged download refused")
 
 serve(other, "9.0.0")
 update()
-find("different signing key", rid="hint_update")
+find("different signing key", rid="hint_update", scroll=True)
 shot("other-key")
 assert version() == before
 print("ok: other key refused")
@@ -181,6 +181,6 @@ shot("after-update")
 assert locked(), "player is not locked after the update"
 assert "Device Owner" in adb("shell", "dumpsys", "device_policy")
 open_maintenance()  # the old PIN still works
-find("9\\.0\\.0", rid="val_update")
+find("9\\.0\\.0", rid="val_update", scroll=True)
 shot("maintenance-after")
 print("ok: updated to 9.0.0, still locked, same PIN")

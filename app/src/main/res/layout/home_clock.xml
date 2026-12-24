@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen part, shared by the player and tablet layouts. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Clock: always 12-hour, whatever the system setting says. -->
+    <TextClock
+        android:id="@+id/clock"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:format12Hour="h:mm"
+        android:format24Hour="h:mm"
+        android:textColor="@color/mo_text"
+        android:textSize="72sp"
+        android:letterSpacing="-0.04"
+        android:includeFontPadding="false"
+        android:fontFamily="@font/unbounded"
+        android:fontVariationSettings="'wght' 300"
+        android:fontFeatureSettings="tnum" />
+
+    <TextClock
+        android:id="@+id/date"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:format12Hour="EEEE, MMMM d"
+        android:format24Hour="EEEE, MMMM d"
+        android:textColor="@color/mo_text_2"
+        android:textSize="13sp"
+        android:fontFamily="@font/atkinson_regular" />
+</merge>

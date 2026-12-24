@@ -240,7 +240,7 @@ private fun Home(m: ParentModel, p: Player, scan: () -> Unit, go: (Page) -> Unit
     }
     Section("More") {
         Line("Activity", "What was used, and when", { go(Page.ACTIVITY) }) { Arrow() }
-        Line("This player", "Name, version, remove", { go(Page.PLAYER) }) { Arrow() }
+        Line("This player", "Name, volume limit, version, remove", { go(Page.PLAYER) }) { Arrow() }
         Line("Add another player", onClick = scan) { Arrow() }
     }
 }
@@ -308,15 +308,19 @@ private fun Time(m: ParentModel, p: Player) {
 }
 
 @Composable
-private fun LimitDialog(title: String, now: Int?, close: () -> Unit, set: (Int?) -> Unit) = AlertDialog(
+private fun LimitDialog(title: String, now: Int?, close: () -> Unit, set: (Int?) -> Unit) =
+    ChoiceDialog(title, listOf(null, 15, 30, 45, 60, 90, 120, 180, 240), now, { min -> min?.let { minutes(it.toLong()) } ?: "No limit" }, close, set)
+
+@Composable
+private fun <T> ChoiceDialog(title: String, choices: List<T>, now: T?, name: (T) -> String, close: () -> Unit, set: (T) -> Unit) = AlertDialog(
     onDismissRequest = close, containerColor = Color.White, shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
     title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
     text = {
         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-            for (min in listOf(null, 15, 30, 45, 60, 90, 120, 180, 240))
+            for (c in choices)
                 Text(
-                    min?.let { minutes(it.toLong()) } ?: "No limit",
-                    Modifier.fillMaxWidth().clickable { set(min); close() }.background(if (min == now) Wash else Color.White).padding(14.dp),
+                    name(c),
+                    Modifier.fillMaxWidth().clickable { set(c); close() }.background(if (c == now) Wash else Color.White).padding(14.dp),
                     style = MaterialTheme.typography.titleMedium,
                 )
         }
@@ -356,11 +360,14 @@ private fun Activity(m: ParentModel, p: Player) {
 private fun ThisPlayer(m: ParentModel, p: Player, scan: () -> Unit, withBluetooth: (() -> Unit) -> Unit) {
     var renaming by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
+    var loudness by remember { mutableStateOf(false) }
     Line("Name", p.name, { renaming = true }) { Text("Change", color = LakeText) }
     p.status?.let {
         Line("Model", it.model)
         Line("Mustache OS", it.version)
     }
+    val loudest = p.status?.volumeLimit
+    if (loudest != null) Line("Volume limit", if (loudest >= 100) "No limit" else "Up to $loudest%", { loudness = true }) { Text("Change", color = LakeText) }
     val bt = p.rules.bluetooth
     Line("Bluetooth", when {
         bt && !m.bluetoothAllowed -> "On, but this phone may not use it. Turn it off and on again to allow it."
@@ -380,6 +387,7 @@ private fun ThisPlayer(m: ParentModel, p: Player, scan: () -> Unit, withBluetoot
             containerColor = Color.White, title = { Text("Name this player", style = MaterialTheme.typography.headlineSmall) },
             text = { OutlinedTextField(name, { name = it.take(30) }, singleLine = true) })
     }
+    if (loudness) ChoiceDialog("How loud can it go?", listOf(100, 80, 70, 60, 50, 40, 30), loudest, { if (it == 100) "No limit" else "$it%" }, { loudness = false }, m::limitVolume)
     if (removing) AlertDialog({ removing = false }, { TextButton({ removing = false; m.forget() }) { Text("Remove", color = Star) } },
         dismissButton = { TextButton({ removing = false }) { Text("Cancel", color = LakeText) } }, containerColor = Color.White,
         title = { Text("Remove ${p.name}?", style = MaterialTheme.typography.headlineSmall) },

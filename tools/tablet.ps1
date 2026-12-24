@@ -21,10 +21,12 @@ param(
     [Parameter(Position = 1)][string]$Address = "",
     [Parameter(Position = 2)][string]$Code = "",
     [string]$Serial = "",
-    [string]$Apk = "$PSScriptRoot\..\out\MustacheOS.apk",
+    [string]$Apk = "",
     [switch]$Follow
 )
 $ErrorActionPreference = "Stop"
+# Not as the default above: Windows PowerShell started with -File has no $PSScriptRoot there yet.
+if (-not $Apk) { $Apk = "$PSScriptRoot\..\out\MustacheOS.apk" }
 . "$PSScriptRoot\device.ps1"
 
 $pkg    = "com.uskali.spotkiosk"

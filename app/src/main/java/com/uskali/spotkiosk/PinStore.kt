@@ -1,6 +1,5 @@
 package com.uskali.spotkiosk
 
-import android.app.Activity
 import android.content.Context
 import android.os.SystemClock
 import android.app.Dialog
@@ -84,7 +83,7 @@ object PinStore {
  * The grown-ups PIN dialog (keypad + 6 dots), shared by KioskActivity and AdminActivity.
  * Call dismiss() from onDestroy.
  */
-class PinDialogs(private val activity: Activity) {
+class PinDialogs(private val activity: KioskScreen) {
     private var open: Dialog? = null
     val isOpen get() = open?.isShowing == true
 
@@ -135,10 +134,7 @@ class PinDialogs(private val activity: Activity) {
             setContentView(view)
             setCancelable(true)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            window?.setLayout(
-                (activity.resources.displayMetrics.widthPixels * 0.88f).toInt(),
-                WindowManager.LayoutParams.WRAP_CONTENT
-            )
+            window?.setLayout(activity.cardWidth, WindowManager.LayoutParams.WRAP_CONTENT)
         }
         fun draw() = dots.forEachIndexed { i, d ->
             d.setBackgroundResource(if (i < entered.length) R.drawable.pin_dot_on else R.drawable.pin_dot_off)
