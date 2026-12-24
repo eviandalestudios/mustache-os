@@ -86,7 +86,8 @@ def open_maintenance():
     find("Maintenance", rid="pin_title")
     time.sleep(1); shot(f"pin-{side}")
     pin()
-    if find("^(Maintenance|Got it)$").get("text").lower() == "got it":  # the note about old Android versions
+    find("^(Done|Got it)$"); time.sleep(2)  # the note about old Android versions comes a moment after the page
+    if any(n.get("text").lower() == "got it" for n in nodes()):
         tap("^Got it$")
     find("^Maintenance$")
 

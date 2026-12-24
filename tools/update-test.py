@@ -114,7 +114,8 @@ def open_maintenance():
     find("Maintenance", rid="pin_title")
     pin()
     # Android 9 players get "About this player" once.
-    if find("^(Maintenance|Got it)$").get("text").lower() == "got it":
+    find("^(Done|Got it)$"); time.sleep(2)  # the note comes a moment after the page
+    if any(n.get("text").lower() == "got it" for n in nodes()):
         tap(find("^Got it$"))
     find(rid="row_update", scroll=True)
 
