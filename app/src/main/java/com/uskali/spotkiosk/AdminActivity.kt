@@ -307,7 +307,7 @@ class AdminActivity : KioskScreen() {
 
     private fun show(b: AlertDialog.Builder) {
         dialog?.dismiss()
-        dialog = b.show()
+        dialog = showDialog(b)
     }
 
     private fun toast(msg: String, long: Boolean = false) =

@@ -181,6 +181,6 @@ shot("after-update")
 assert locked(), "player is not locked after the update"
 assert "Device Owner" in adb("shell", "dumpsys", "device_policy")
 open_maintenance()  # the old PIN still works
-find("9\\.0\\.0", rid="val_update")
+find("9\\.0\\.0", rid="val_update", scroll=True)
 shot("maintenance-after")
 print("ok: updated to 9.0.0, still locked, same PIN")

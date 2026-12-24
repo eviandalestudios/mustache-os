@@ -121,6 +121,12 @@ def guard():
     return "GuardService" in sh(f"dumpsys activity services {PKG}")
 
 
+def inside(button):
+    """A dialog that runs off the edge is cut there, so its button ends exactly at the edge or is gone."""
+    x2 = box(find(button, timeout=10))[2]
+    assert x2 < (H if TABLET and side == "sideways" else W), f"{button} is cut off"
+
+
 def turn(rotation):
     global side
     side = "sideways" if rotation else "upright"
@@ -162,7 +168,7 @@ assert not guard(), "something runs in the background without a reason"
 # ---- Volume limit ----
 open_maintenance(); shot("maintenance")
 loud(); assert volume() == 15, volume()
-tap(rid="row_volume", scroll=True); find("^60%$"); time.sleep(1); shot("volume"); tap("^60%$")
+tap(rid="row_volume", scroll=True); find("^60%$"); inside("^Cancel$"); time.sleep(1); shot("volume"); tap("^60%$")
 until("60% turns the volume down at once", lambda: volume() == 9)
 find("^60%$", rid="val_volume")
 home()
@@ -178,7 +184,7 @@ assert "47321" not in sh("cat /proc/net/tcp /proc/net/tcp6") and "B8D9" not in s
 # ---- More apps ----
 def add_apps(count):
     open_maintenance()
-    tap(rid="row_extra", scroll=True); find("Apps on the home screen"); time.sleep(1); shot("more-apps")
+    tap(rid="row_extra", scroll=True); find("Apps on the home screen"); inside("^Done$"); time.sleep(1); shot("more-apps")
     names = []
     while len(names) < count:
         new = [n for n in nodes() if n.get("checkable") == "true" and n.get("checked") == "false" and n.get("text")]

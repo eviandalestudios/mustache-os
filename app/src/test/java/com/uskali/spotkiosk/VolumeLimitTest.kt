@@ -10,5 +10,5 @@ class VolumeLimitTest {
         assertEquals(15, VolumeLimit.step(15, 100))
     }
 
-    @Test fun neverMutes() = assertEquals(1, VolumeLimit.step(3, 20))
+    @Test fun neverMutes() = assertEquals(1, VolumeLimit.step(3, 30))
 }

@@ -11,7 +11,7 @@ import android.util.Log
  */
 object VolumeLimit {
     const val NONE = 100
-    val CHOICES = listOf(NONE, 90, 80, 70, 60, 50, 40, 30, 20)
+    val CHOICES = listOf(NONE, 80, 70, 60, 50, 40, 30) // all fit on the G7 without scrolling
 
     fun percent(ctx: Context) = Prefs(ctx).volumeLimit
     fun isOn(ctx: Context) = percent(ctx) < NONE

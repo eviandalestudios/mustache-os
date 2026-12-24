@@ -5,7 +5,9 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.ScrollView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
 /**
@@ -49,6 +51,14 @@ abstract class KioskScreen : AppCompatActivity() {
     val cardWidth: Int get() = minOf(
         resources.displayMetrics.widthPixels * 0.88f, MAX_CARD_DP * resources.displayMetrics.density
     ).toInt()
+
+    /**
+     * Shows a question or list. Android's own dialog width for tablets is for a screen that isn't
+     * enlarged; here it would run off the edge.
+     */
+    fun showDialog(b: AlertDialog.Builder): AlertDialog = b.show().also {
+        if (tablet) it.window?.setLayout(cardWidth, WindowManager.LayoutParams.WRAP_CONTENT)
+    }
 
     companion object {
         private const val MAX_LIST_DP = 480

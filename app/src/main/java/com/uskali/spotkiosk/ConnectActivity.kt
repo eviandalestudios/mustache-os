@@ -143,18 +143,16 @@ abstract class ConnectActivity : KioskScreen() {
 
     protected fun confirm(title: String, message: String?, action: String, onYes: () -> Unit) {
         dialog?.dismiss()
-        dialog = AlertDialog.Builder(this).setTitle(title).apply { if (message != null) setMessage(message) }
+        dialog = showDialog(AlertDialog.Builder(this).setTitle(title).apply { if (message != null) setMessage(message) }
             .setPositiveButton(action) { _, _ -> onYes() }
-            .setNegativeButton("Cancel", null)
-            .show()
+            .setNegativeButton("Cancel", null))
     }
 
     protected fun choose(title: String, options: List<Pair<String, () -> Unit>>) {
         dialog?.dismiss()
-        dialog = AlertDialog.Builder(this).setTitle(title)
+        dialog = showDialog(AlertDialog.Builder(this).setTitle(title)
             .setItems(options.map { it.first }.toTypedArray()) { _, i -> options[i].second() }
-            .setNegativeButton("Cancel", null)
-            .show()
+            .setNegativeButton("Cancel", null))
     }
 
     protected fun toast(msg: String, long: Boolean = false) =

@@ -92,11 +92,11 @@ class ParentPhoneActivity : KioskScreen() {
 
     private fun confirmRemove(p: Phone, last: Boolean) {
         dialog?.dismiss()
-        dialog = AlertDialog.Builder(this).setTitle("Remove ${p.name}?")
+        dialog = showDialog(AlertDialog.Builder(this).setTitle("Remove ${p.name}?")
             .setMessage(if (last) "It can't control this player any more. The time limits, bedtime, app choices and activity log on this player are cleared."
                 else "It can't control this player any more. The rules stay.")
             .setPositiveButton("Remove") { _, _ -> Controls.removePhone(this, p.id); offer() }
-            .setNegativeButton("Cancel", null).show()
+            .setNegativeButton("Cancel", null))
     }
 
     private fun qrCode(text: String): Bitmap {

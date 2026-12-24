@@ -387,7 +387,7 @@ private fun ThisPlayer(m: ParentModel, p: Player, scan: () -> Unit, withBluetoot
             containerColor = Color.White, title = { Text("Name this player", style = MaterialTheme.typography.headlineSmall) },
             text = { OutlinedTextField(name, { name = it.take(30) }, singleLine = true) })
     }
-    if (loudness) ChoiceDialog("How loud can it go?", listOf(100, 90, 80, 70, 60, 50, 40, 30, 20), loudest, { if (it == 100) "No limit" else "$it%" }, { loudness = false }, m::limitVolume)
+    if (loudness) ChoiceDialog("How loud can it go?", listOf(100, 80, 70, 60, 50, 40, 30), loudest, { if (it == 100) "No limit" else "$it%" }, { loudness = false }, m::limitVolume)
     if (removing) AlertDialog({ removing = false }, { TextButton({ removing = false; m.forget() }) { Text("Remove", color = Star) } },
         dismissButton = { TextButton({ removing = false }) { Text("Cancel", color = LakeText) } }, containerColor = Color.White,
         title = { Text("Remove ${p.name}?", style = MaterialTheme.typography.headlineSmall) },
