@@ -34,10 +34,22 @@ The full day-of checklist for the real device is in **[INSTALL.md](INSTALL.md)**
 | `.\tools\run-all.ps1` | Emulator one-shot: SDK, AVD, boot, build, provision (`-WipeEmulator`, `-NoPause`) |
 | `.\tools\watch.cmd` | Watches `tools\.trigger` for `build`, `diag` or `wipe` |
 | `.\tools\diag.cmd` | Dumps device state to `tools\diag.log` |
+| `.\tools\tablet.cmd` | Reach a player over Wi-Fi or USB: state, `logs`, `shot`, `report`, `install` (see "Troubleshooting from a PC") |
 
 Emulator: `.\tools\run-all.ps1` (or `emulator-setup.ps1` + `emulator-run.ps1` + `provision.ps1 -Emulator`). Spotify does not install on the x86 emulator; use Maintenance > Main app > Musicolet to test. After the signing-key change the AVD must be wiped once (`-WipeEmulator`).
 
 Real G7: follow INSTALL.md. Short version: set up without any account, enable USB debugging, `.\tools\provision.ps1 -DryRunHide`, then `.\tools\provision.ps1`, then finish setup on the device.
+
+## Troubleshooting from a PC
+
+`.\tools\tablet.cmd` finds the player on Wi-Fi or on the cable and shows its state. Add `logs` (`-Follow` to keep reading), `shot`, `report` (state, logs and a screenshot in `out\tablet\`), `install` or `off`.
+
+Wi-Fi needs Android 11 or newer and two one-time approvals on the player, both only possible from Maintenance (so behind the PIN):
+
+1. **This PC:** Maintenance > Allow PC connection, plug in the cable, tick "Always allow" and tap Allow. Without a cable, use `.\tools\tablet.cmd pair` instead.
+2. **This Wi-Fi network:** Maintenance > Android settings > Developer options > Wireless debugging, tick "Always allow on this network" and tap Allow.
+
+Android turns wireless debugging off when the player leaves Wi-Fi. Turn it back on in step 2's screen, or with the cable in and `.\tools\tablet.cmd wifi`. On a player you give away, turn Maintenance > Allow PC connection off.
 
 ## Older players and app versions
 
