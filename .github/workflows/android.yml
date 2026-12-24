@@ -128,6 +128,19 @@ jobs:
           cat screenshots/emulator.log; exit 1
       - name: Try the screens
         run: python3 -u tools/screens-test.py apks/old.apk ${{ matrix.size }} ${{ matrix.density }} screenshots
+      - name: "Temporary: pictures in the log"
+        if: always()
+        run: |
+          pip install -q pillow
+          python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for f in sorted(glob.glob("screenshots/*.png")):
+              try: i = Image.open(f).convert("RGB")
+              except Exception: continue
+              i.thumbnail((1000, 1000)); b = io.BytesIO(); i.save(b, "JPEG", quality=70)
+              print("PIC", os.path.basename(f), base64.b64encode(b.getvalue()).decode())
+          PY
       - if: always()
         run: adb logcat -d > screenshots/logcat.txt || true
       - if: always()
