@@ -177,7 +177,7 @@ open_maintenance(); shot("maintenance")
 loud(); assert volume() == 15, volume()
 tap(rid="row_volume", scroll=True); find("^60%$"); inside("^Cancel$"); time.sleep(1); shot("volume"); tap("^60%$")
 until("60% turns the volume down at once", lambda: volume() == 9)
-find("^60%$", rid="val_volume")
+find("^60%$", rid="val_volume", scroll=True)  # the page is longer than a small screen
 home()
 loud(); until("it can't go over", lambda: volume() == 9)
 for _ in range(4):

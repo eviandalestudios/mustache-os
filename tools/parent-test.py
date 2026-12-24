@@ -246,7 +246,8 @@ for how in ("share", "settings"):
     top = on_top(); shot(PLAYER, f"4-leave-{how}")
     print(f"an allowed app tried to open '{how}' inside itself; in front now: {top}", flush=True)
     if API >= 30:
-        assert top.startswith(MUSIC + "/"), f"an allowed app got out through '{how}': {top}"
+        # Android puts its own "App is not available" message there instead.
+        assert top.startswith(MUSIC + "/") or top.endswith("BlockedAppActivity"), f"an allowed app got out through '{how}': {top}"
     sh(PLAYER, "input", "keyevent", "HOME"); find(PLAYER, rid="status")
 assert "mLockTaskModeState=LOCKED" in sh(PLAYER, "dumpsys", "activity", "activities"), "not locked any more"
 assert playing(), "the music stopped"
