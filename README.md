@@ -49,6 +49,8 @@ Wi-Fi needs Android 11 or newer and two one-time approvals on the player, both o
 1. **This PC:** Maintenance > Allow PC connection, plug in the cable, tick "Always allow" and tap Allow. Without a cable, use `.\tools\tablet.cmd pair` instead.
 2. **This Wi-Fi network:** Maintenance > Android settings > Developer options > Wireless debugging, tick "Always allow on this network" and tap Allow.
 
+If the player isn't found by itself, run `.\tools\tablet.cmd connect <address:port>` with the "IP address & Port" from step 2's screen. The PC may be wired, as long as it's on the same home network. The port changes each time wireless debugging is turned on.
+
 Android turns wireless debugging off when the player leaves Wi-Fi. Turn it back on in step 2's screen, or with the cable in and `.\tools\tablet.cmd wifi`. On a player you give away, turn Maintenance > Allow PC connection off.
 
 ## Older players and app versions

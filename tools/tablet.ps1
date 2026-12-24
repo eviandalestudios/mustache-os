@@ -2,6 +2,7 @@
 #
 #   .\tools\tablet.ps1                   # connect (Wi-Fi if possible) and show its state
 #   .\tools\tablet.ps1 wifi              # turn on wireless debugging through the cable, then connect
+#   .\tools\tablet.ps1 connect 192.168.1.20:42821      # when it isn't found by itself; remembered
 #   .\tools\tablet.ps1 pair 192.168.1.20:37123 123456   # only for a PC the player doesn't know yet
 #   .\tools\tablet.ps1 logs [-Follow]    # Mustache OS and crash log lines
 #   .\tools\tablet.ps1 shot              # screenshot
@@ -15,7 +16,7 @@
 # (ASCII only on purpose: Windows PowerShell 5.1 reads BOM-less files as ANSI.)
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("status","wifi","pair","logs","shot","report","install","off")]
+    [ValidateSet("status","connect","wifi","pair","logs","shot","report","install","off")]
     [string]$Command = "status",
     [Parameter(Position = 1)][string]$Address = "",
     [Parameter(Position = 2)][string]$Code = "",
@@ -28,6 +29,7 @@ $ErrorActionPreference = "Stop"
 
 $pkg    = "com.uskali.spotkiosk"
 $outDir = "$PSScriptRoot\..\out\tablet"
+$saved  = "$outDir\address.txt"    # last address given to "connect"
 $stamp  = Get-Date -Format "yyyyMMdd-HHmmss"
 
 function Start-AdbServer {
@@ -51,11 +53,14 @@ function Get-Connections {
 
 # Asks adb which players announce wireless debugging on this network, and connects to them.
 # Only a player that already trusts this PC lets it in.
-function Connect-Wifi {
+function Connect-Wifi([switch]$UseSaved) {
     $script:A = @()
+    $announced = $false
     foreach ($line in ((Adb mdns services) -split "`n")) {
-        if ($line -match '^adb-\S.*_adb-tls-connect\._tcp\S*\s+(\S+:\d+)\s*$') { Adb connect $Matches[1] | Out-Null }
+        if ($line -match '^adb-\S.*_adb-tls-connect\._tcp\S*\s+(\S+:\d+)\s*$') { $announced = $true; Adb connect $Matches[1] | Out-Null }
     }
+    # Some networks or players never announce it (seen on the Tab A7 Lite), so fall back on the last known address.
+    if ($UseSaved -and -not $announced -and (Test-Path $saved)) { Adb connect (Get-Content $saved -Raw).Trim() | Out-Null }
 }
 
 # Ready connections that run Mustache OS, cable first: it can't drop when Wi-Fi sleeps.
@@ -76,7 +81,8 @@ function Select-Player([switch]$Usb, [switch]$Wifi) {
     $players = @()
     # adb needs a few seconds after starting to hear the player on the network.
     for ($i = 0; $i -lt 5; $i++) {
-        if (-not $Usb) { Connect-Wifi }
+        # An address that no longer answers is slow to fail: try it once, and only when nothing is connected yet.
+        if (-not $Usb -and $i -gt 0) { Connect-Wifi -UseSaved:($i -eq 1) }
         $players = @((Get-Players) | Where-Object { (-not $Usb -or -not $_.Wifi) -and (-not $Wifi -or $_.Wifi) })
         if ($players.Count -gt 0) { break }
         Start-Sleep -Seconds 2
@@ -89,10 +95,12 @@ function Select-Player([switch]$Usb, [switch]$Wifi) {
                  "On the player: Maintenance > Allow PC connection, plug in the cable, tick 'Always allow' and tap Allow.")
         }
         Die ("No player found on Wi-Fi or USB.$waiting`n" +
-             "  - Turn the player's screen on and check that it's on the same Wi-Fi as this PC.`n" +
+             "  - Turn the player's screen on and check that it's on your home Wi-Fi, not a guest network. The PC can be wired.`n" +
              "  - Wireless debugging switches itself off when the player leaves Wi-Fi. To turn it back on:`n" +
              "    Maintenance > Android settings > Developer options > Wireless debugging,`n" +
-             "    or plug in the cable and run .\tools\tablet.ps1 wifi")
+             "    or plug in the cable and run .\tools\tablet.ps1 wifi`n" +
+             "  - If it's on, use the 'IP address & Port' from that same screen:`n" +
+             "    .\tools\tablet.ps1 connect <address:port>   (the port changes each time it's turned on)")
     }
     $hardware = @($players | ForEach-Object { $_.Hardware } | Select-Object -Unique)
     if ($hardware.Count -gt 1) {
@@ -125,8 +133,12 @@ function Get-State {
     )
 }
 
-$logFilter = @("SpotKiosk:V", "LockTaskController:V", "ActivityTaskManager:W", "AdbDebuggingManager:V", "AndroidRuntime:E", "ActivityManager:E", "*:S")
-function Get-Logs { return Adb logcat -d -v threadtime -t 2000 @logFilter }
+$logFilter = @("SpotKiosk:V", "LockTaskController:V", "ActivityTaskManager:W", "AndroidRuntime:E", "ActivityManager:E", "*:S")
+# Cut to size here: logcat's own -t counts lines before filtering, which can leave nothing.
+function Get-Logs {
+    $lines = @((Adb logcat -d -v threadtime @logFilter) -split "`n")
+    return (($lines | Select-Object -Last 2000) -join "`n")
+}
 
 function New-OutDir([string]$Path) {
     New-Item -ItemType Directory -Force $Path | Out-Null
@@ -148,6 +160,20 @@ function Show-Connection($p) { Ok "Connected to $($p.Hardware) over $(if ($p.Wif
 switch ($Command) {
     "status" {
         Show-Connection (Select-Player)
+        Get-State | ForEach-Object { Write-Host "  $_" }
+    }
+    "connect" {
+        if ($Address -notmatch '^[\w.-]+:\d+$') {
+            Die ("Read the 'IP address & Port' on the player: Maintenance > Android settings > Developer options > Wireless debugging.`n" +
+                 "Then: .\tools\tablet.ps1 connect <address:port>")
+        }
+        Start-AdbServer
+        $out = Adb connect $Address
+        if ($out -notmatch '(?m)^(already )?connected to') { Die "Could not connect to ${Address}: $out`nIf this PC isn't in the player's list of paired devices yet, use .\tools\tablet.ps1 pair first." }
+        $Serial = $Address
+        Show-Connection (Select-Player)
+        New-OutDir $outDir | Out-Null
+        Set-Content $saved $Address -Encoding ascii
         Get-State | ForEach-Object { Write-Host "  $_" }
     }
     "wifi" {
@@ -179,7 +205,7 @@ switch ($Command) {
     }
     "logs" {
         Show-Connection (Select-Player)
-        if ($Follow) { & $script:Adb @script:A logcat -v threadtime -T 50 @logFilter }
+        if ($Follow) { & $script:Adb @script:A logcat -v threadtime @logFilter }
         else { Write-Host (Get-Logs) }
     }
     "shot" {
@@ -193,7 +219,9 @@ switch ($Command) {
         $dir = New-OutDir "$outDir\report-$stamp"
         Get-State | Out-File "$dir\state.txt" -Encoding utf8
         Get-Logs  | Out-File "$dir\log.txt" -Encoding utf8
-        Adb logcat -d -b crash -v threadtime | Out-File "$dir\crashes.txt" -Encoding utf8
+        $crashes = Adb logcat -d -b crash -v threadtime
+        if (-not $crashes.Trim()) { $crashes = "No crashes recorded." }
+        $crashes | Out-File "$dir\crashes.txt" -Encoding utf8
         Save-Shot "$dir\screen.png"
         Get-Content "$dir\state.txt" | ForEach-Object { Write-Host "  $_" }
         Ok $dir
