@@ -4,7 +4,7 @@
 Usage: screens-test.py APP.apk WIDTHxHEIGHT DENSITY SCREENSHOT_DIR
 The emulator must be freshly wiped (no accounts), or Android refuses the device owner.
 """
-import os, re, subprocess, sys, time
+import os, re, struct, subprocess, sys, time
 import xml.etree.ElementTree as ET
 
 PKG = "com.uskali.spotkiosk"
@@ -86,7 +86,8 @@ def open_maintenance():
     find("Maintenance", rid="pin_title")
     time.sleep(1); shot(f"pin-{side}")
     pin()
-    if find("^(Maintenance|Got it)$").get("text").lower() == "got it":  # the note about old Android versions
+    find("^(Done|Got it)$"); time.sleep(2)  # the note about old Android versions comes a moment after the page
+    if any(n.get("text").lower() == "got it" for n in nodes()):
         tap("^Got it$")
     find("^Maintenance$")
 
@@ -117,6 +118,17 @@ def until(what, check, timeout=20):
     raise AssertionError("never happened: " + what)
 
 
+def background():
+    """Color of the screen's left edge, halfway down: (r, g, b)."""
+    raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True).stdout
+    w, h = struct.unpack("<II", raw[:8])
+    at = len(raw) - w * h * 4 + (h // 2 * w + 3) * 4  # the header's size differs per Android version
+    return tuple(raw[at:at + 3])
+
+
+BLACK, WHITE = (0, 0, 0), (255, 255, 255)
+
+
 def guard():
     return "GuardService" in sh(f"dumpsys activity services {PKG}")
 
@@ -136,8 +148,10 @@ def turn(rotation):
 
 def check_home(name):
     """Everything is on the screen and nothing lies on top of anything else."""
+    find(rid="clock", timeout=10)
     time.sleep(1); shot(name)
-    all_ = nodes()
+    # Android 9 now and then answers with an empty screen; ask again then.
+    all_ = nodes() or nodes() or nodes()
     w, h = (H, W) if TABLET and side == "sideways" else (W, H)
     got = {r: box(n) for r in ("clock", "date", "tile_spotify", "row_more", "btn_wifi", "btn_bluetooth", "status") for n in all_ if is_(n, r)}
     for r in ("clock", "date", "tile_spotify", "btn_wifi", "btn_bluetooth", "status"):
@@ -217,6 +231,21 @@ tap(rid="btn_wifi"); find("^Wi-Fi$"); time.sleep(2); shot(f"wifi-{side}"); home(
 turn(0)
 check_home("home-back-upright")
 
+# ---- Light or dark ----
+assert background() == BLACK, background()
+open_maintenance()
+tap(rid="row_look", scroll=True)
+until("Maintenance turns light", lambda: background() == WHITE)
+find("^LIGHT$", rid="val_look"); print("ok: and stays where it was scrolled"); shot("light-maintenance")
+if TABLET:
+    turn(1); until("still light when turned", lambda: background() == WHITE); turn(0)
+home(); until("the home screen turns light", lambda: background() == WHITE)
+check_home("light-home")
+open_maintenance(); shot("light-maintenance-top")
+tap(rid="row_volume", scroll=True); find("^60%$"); time.sleep(1); shot("light-volume"); tap("^Cancel$"); home()
+assert "mLockTaskModeState=LOCKED" in sh("dumpsys activity activities"), "not locked after the change"
+tap(rid="btn_wifi"); find("^Wi-Fi$"); time.sleep(2); shot("light-wifi"); assert background() == WHITE; home()
+
 # ---- After a restart ----
 media("--set 4")
 adb("reboot"); time.sleep(8); adb("wait-for-device")
@@ -230,9 +259,12 @@ find("^" + re.escape(added[0]) + "$", rid="app_label", timeout=120)
 until("the guard comes back", guard, 60)
 loud(); until("the limit still holds", lambda: volume() == 9)
 
+assert background() == WHITE, "the light look is gone after a restart"
+
 # ---- Off again ----
 open_maintenance()
 tap(rid="row_volume", scroll=True); tap("^No limit$")
+tap(rid="row_look", scroll=True); until("dark again", lambda: background() == BLACK)
 until("nothing runs without a limit", lambda: not guard())
 loud(); time.sleep(2); assert volume() == 15, volume()
 crash = adb("logcat", "-d", "-b", "crash")

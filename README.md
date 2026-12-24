@@ -19,6 +19,8 @@ A kiosk launcher that turns a cheap Android music player into a kid-proof Spotif
 
 **Tablets:** the same screens drawn larger, upright or sideways, with a grid of app tiles. Follows the tablet's auto-rotate setting. Small players stay upright.
 
+**Light or dark:** the player is dark; Maintenance > **Light or dark** makes it light. Mustache OS Parent Controls follows the phone's own dark mode.
+
 **More apps:** Maintenance > **Install or update apps**, install from the Play Store, then Maintenance > **More apps** and tick it. It gets a tile on the home screen and runs inside the lock like Spotify does. The parent phone can tick the same list.
 
 Two modes, toggled from Maintenance:
@@ -51,7 +53,7 @@ Mustache OS Parent Controls goes out through Google Play (package `com.eviandale
 | `app/` | Mustache OS, on the player |
 | `parent/` | Mustache OS Parent Controls, on the phone |
 | `link/` | What both share: the rules, the messages, the encrypted connection. Plain Kotlin, tested without Android |
-| `tools/screens-test.py` | Home screen, volume limit and More apps on one emulator, at the size of a G7 and of a Tab A7 Lite |
+| `tools/screens-test.py` | Home screen, volume limit, More apps and the light look on one emulator, at the size of a G7 and of a Tab A7 Lite |
 | `tools/parent-test.py` | Runs both on two emulators; GitHub runs it for every pull request that touches them |
 
 ## Build / emulator / provision

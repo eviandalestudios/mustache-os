@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Maintenance row / keypad key: mo_surface_2, 14px radius at the 480px design (9dp). -->
-<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33FFFFFF">
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/mo_ripple">
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@color/mo_surface_2" />
