@@ -262,7 +262,8 @@ check_home("home-back-upright")
 # ---- Light or dark ----
 assert background() == BLACK, background()
 open_maintenance()
-tap(rid="row_look", scroll=True)
+find(rid="val_look", scroll=True)  # the whole row, not just its top edge at the bottom of the screen
+tap(rid="row_look")
 until("Maintenance turns light", lambda: background() == WHITE)
 find("^LIGHT$", rid="val_look"); print("ok: and stays where it was scrolled"); shot("light-maintenance")
 if TABLET:
