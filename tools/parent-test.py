@@ -120,6 +120,7 @@ def parent_page():
     sh(PLAYER, "input", "swipe", x, y, x, y, "1200")
     find(PLAYER, "Maintenance", rid="pin_title")
     pin()
+    find(PLAYER, "^(Done|Got it)$"); time.sleep(1)  # checking the PIN takes a moment, and the note comes on top
     if any(said(n).lower() == "got it" for n in nodes(PLAYER)):  # the note about old Android versions
         tap(PLAYER, "^Got it$")
     tap(PLAYER, "^Parent phone$", rid="title_parent", scroll=True)

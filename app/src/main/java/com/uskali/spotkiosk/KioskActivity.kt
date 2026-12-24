@@ -171,7 +171,7 @@ class KioskActivity : KioskScreen() {
         val yoto = Kiosk.isYotoInstalled(this) && yotoBlock != Block.NOT_ALLOWED
         findViewById<View>(R.id.tile_twirl).alpha = if (twirlBlock == null) 1f else 0.4f
         findViewById<View>(R.id.tile_yoto).alpha = if (yotoBlock == null) 1f else 0.4f
-        renderMoreApps()
+        val more = renderMoreApps()
         findViewById<View>(R.id.tile_twirl).visibility = if (twirl) View.VISIBLE else View.GONE
         // Second-row tiles share the row; either fills it alone, the row goes when both are absent.
         val yotoTile = findViewById<View>(R.id.tile_yoto)
@@ -180,6 +180,13 @@ class KioskActivity : KioskScreen() {
             if (twirl) (6 * resources.displayMetrics.density).toInt() else 0
         yotoTile.requestLayout()
         findViewById<View>(R.id.row_apps).visibility = if (twirl || yoto) View.VISIBLE else View.GONE
+        // Every app switched off: say so instead of showing an empty screen.
+        if (targetBlock == Block.NOT_ALLOWED && !twirl && !yoto && !more) {
+            tile.visibility = View.VISIBLE
+            tile.setBackgroundResource(R.drawable.bg_tile_dim)
+            glyph.imageTintList = ColorStateList.valueOf(getColor(R.color.mo_text_dim))
+            label.text = "No apps right now"; label.setTextColor(getColor(R.color.mo_text_2))
+        }
         findViewById<View>(R.id.setup_hint).visibility =
             if (PinStore.hasPin(this)) View.GONE else View.VISIBLE
         status.setTextColor(getColor(if (spotify) R.color.mo_text_mono else R.color.mo_warn))
@@ -208,7 +215,7 @@ class KioskActivity : KioskScreen() {
      * Apps added by a grown-up. A small player has one row that scrolls sideways; a tablet has rows
      * of [TILES_PER_ROW], and shows half a row more when there is something to scroll to.
      */
-    private fun renderMoreApps() {
+    private fun renderMoreApps(): Boolean {
         val box = findViewById<LinearLayout>(R.id.more_apps)
         val grid = box.orientation == LinearLayout.VERTICAL
         box.removeAllViews()
@@ -240,6 +247,7 @@ class KioskActivity : KioskScreen() {
             val rows = minOf(box.childCount.toFloat(), 2.5f)
             scroller.layoutParams = scroller.layoutParams.apply { height = (rows * TILE_ROW_DP * resources.displayMetrics.density).toInt() }
         }
+        return count > 0
     }
 
     /** Every app start from the home screen comes through here, so the parent's rules can't be missed. */

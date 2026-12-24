@@ -1,6 +1,11 @@
 package com.uskali.spotkiosk
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -8,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 
 /**
  * Base for the Mustache OS Wi-Fi and Bluetooth pages. These replace the system Settings pages the
@@ -63,7 +69,19 @@ abstract class ConnectActivity : KioskScreen() {
         super.onStart()
         // Android only reports nearby networks and devices while location is on. Turn it on just
         // while this page is open (unless "Find my player" keeps it on anyway).
+        ContextCompat.registerReceiver(this, locationOn, IntentFilter(LocationManager.MODE_CHANGED_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
         Kiosk.setScanLocation(this, true)
+        window.decorView.postDelayed(lookAgain, 1_000)
+    }
+
+    /**
+     * Location comes on a moment after we ask for it, and until then Android refuses to list
+     * anything. On the Tab A7 Lite it can even refuse just after it said location is on.
+     */
+    protected open fun onLocationReady() = render()
+    private val lookAgain = Runnable { onLocationReady() }
+    private val locationOn = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = onLocationReady()
     }
 
     override fun onResume() {
@@ -76,6 +94,8 @@ abstract class ConnectActivity : KioskScreen() {
 
     override fun onStop() {
         super.onStop()
+        window.decorView.removeCallbacks(lookAgain)
+        runCatching { unregisterReceiver(locationOn) }
         Kiosk.setScanLocation(this, false)
         // Leaving (Home, or grown-ups opened Android settings): don't linger in the back stack.
         if (!isChangingConfigurations) finish()

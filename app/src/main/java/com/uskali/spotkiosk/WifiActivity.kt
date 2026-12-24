@@ -70,6 +70,7 @@ class WifiActivity : ConnectActivity() {
     }
 
     override fun onPermissionsReady() { scan(); render() }
+    override fun onLocationReady() { scan(); render() }
 
     private fun scan() {
         if (wifi.isWifiEnabled && hasPermissions()) runCatching { wifi.startScan() }
