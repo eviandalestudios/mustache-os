@@ -133,7 +133,7 @@ function Get-State {
     )
 }
 
-$logFilter = @("SpotKiosk:V", "LockTaskController:V", "ActivityTaskManager:W", "AndroidRuntime:E", "ActivityManager:E", "*:S")
+$logFilter = @("SpotKiosk:V", "LockTaskController:V", "ActivityTaskManager:W", "AndroidRuntime:E", "*:S")
 # Cut to size here: logcat's own -t counts lines before filtering, which can leave nothing.
 function Get-Logs {
     $lines = @((Adb logcat -d -v threadtime @logFilter) -split "`n")
@@ -169,7 +169,7 @@ switch ($Command) {
         }
         Start-AdbServer
         $out = Adb connect $Address
-        if ($out -notmatch '(?m)^(already )?connected to') { Die "Could not connect to ${Address}: $out`nIf this PC isn't in the player's list of paired devices yet, use .\tools\tablet.ps1 pair first." }
+        if ($out -notmatch '(?m)^(already )?connected to') { Die "Could not connect to ${Address}: $out`nCheck the port on the player: it changes each time wireless debugging restarts. If this PC isn't in the player's list of paired devices yet, use .\tools\tablet.ps1 pair first." }
         $Serial = $Address
         Show-Connection (Select-Player)
         New-OutDir $outDir | Out-Null
