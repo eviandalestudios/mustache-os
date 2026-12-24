@@ -2,6 +2,7 @@ package com.eviandalestudios.mustache.parent
 
 import android.app.TimePickerDialog
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
@@ -45,7 +46,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -79,7 +79,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val clear = android.graphics.Color.TRANSPARENT
-        enableEdgeToEdge(SystemBarStyle.light(clear, clear), SystemBarStyle.light(clear, clear))
+        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val bars = if (night) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
+        enableEdgeToEdge(bars, bars)
         if (savedInstanceState == null) testPairing(intent)
         // While the app is open, keep asking: the player answers only when it's awake.
         lifecycleScope.launch {
@@ -128,7 +130,7 @@ private fun App(m: ParentModel, scan: () -> Unit, withBluetooth: (() -> Unit) ->
     val player = m.player
     if (player == null && page != Page.HOME) page = Page.HOME
     BackHandler(page != Page.HOME) { page = Page.HOME }
-    Box(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().background(Paper).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
         // A fresh scroll position per page.
         androidx.compose.runtime.key(page) {
             Column(Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp)) {
@@ -154,7 +156,7 @@ private fun App(m: ParentModel, scan: () -> Unit, withBluetooth: (() -> Unit) ->
         m.bluetoothOffer?.let { code ->
             AlertDialog({ m.bluetoothOffer = null },
                 { TextButton({ m.bluetoothOffer = null; withBluetooth { m.pair(code, bluetooth = true) } }) { Text("Use Bluetooth", color = LakeText) } },
-                dismissButton = { TextButton({ m.bluetoothOffer = null }) { Text("Cancel", color = LakeText) } }, containerColor = Color.White,
+                dismissButton = { TextButton({ m.bluetoothOffer = null }) { Text("Cancel", color = LakeText) } }, containerColor = Card,
                 title = { Text("Not found on this Wi-Fi", style = MaterialTheme.typography.headlineSmall) },
                 text = { Text("Put this phone on the same Wi-Fi as the player and scan again, or connect with Bluetooth. Keep the code open on the player and stay close to it.") })
         }
@@ -162,7 +164,7 @@ private fun App(m: ParentModel, scan: () -> Unit, withBluetooth: (() -> Unit) ->
             LaunchedEffect(text) { delay(7_000); m.message = null }
             Text(
                 text, Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth().background(Ink)
-                    .clickable { m.message = null }.padding(16.dp), color = Color.White,
+                    .clickable { m.message = null }.padding(16.dp), color = Paper,
             )
         }
     }
@@ -313,14 +315,14 @@ private fun LimitDialog(title: String, now: Int?, close: () -> Unit, set: (Int?)
 
 @Composable
 private fun <T> ChoiceDialog(title: String, choices: List<T>, now: T?, name: (T) -> String, close: () -> Unit, set: (T) -> Unit) = AlertDialog(
-    onDismissRequest = close, containerColor = Color.White, shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
+    onDismissRequest = close, containerColor = Card, shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
     title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
     text = {
         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
             for (c in choices)
                 Text(
                     name(c),
-                    Modifier.fillMaxWidth().clickable { set(c); close() }.background(if (c == now) Wash else Color.White).padding(14.dp),
+                    Modifier.fillMaxWidth().clickable { set(c); close() }.background(if (c == now) Wash else Card).padding(14.dp),
                     style = MaterialTheme.typography.titleMedium,
                 )
         }
@@ -384,12 +386,12 @@ private fun ThisPlayer(m: ParentModel, p: Player, scan: () -> Unit, withBluetoot
     if (renaming) {
         var name by remember { mutableStateOf(p.name) }
         AlertDialog({ renaming = false }, { TextButton({ m.rename(name); renaming = false }) { Text("Save", color = LakeText) } },
-            containerColor = Color.White, title = { Text("Name this player", style = MaterialTheme.typography.headlineSmall) },
+            containerColor = Card, title = { Text("Name this player", style = MaterialTheme.typography.headlineSmall) },
             text = { OutlinedTextField(name, { name = it.take(30) }, singleLine = true) })
     }
     if (loudness) ChoiceDialog("How loud can it go?", listOf(100, 80, 70, 60, 50, 40, 30), loudest, { if (it == 100) "No limit" else "$it%" }, { loudness = false }, m::limitVolume)
     if (removing) AlertDialog({ removing = false }, { TextButton({ removing = false; m.forget() }) { Text("Remove", color = Star) } },
-        dismissButton = { TextButton({ removing = false }) { Text("Cancel", color = LakeText) } }, containerColor = Color.White,
+        dismissButton = { TextButton({ removing = false }) { Text("Cancel", color = LakeText) } }, containerColor = Card,
         title = { Text("Remove ${p.name}?", style = MaterialTheme.typography.headlineSmall) },
         text = { Text("This phone can't control it any more. If no other phone is connected, its time limits, bedtime, app choices and log are cleared.") })
 }

@@ -1,0 +1,8 @@
+<resources>
+    <color name="paper">#0F1419</color>
+    <color name="lake_text">#74CBF0</color>
+    <style name="Theme.Parent" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:colorAccent">@color/lake_text</item>
+    </style>
+</resources>

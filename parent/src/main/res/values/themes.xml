@@ -1,7 +1,10 @@
 <resources>
     <color name="lake">#41B6E6</color>
+    <!-- The same as Paper and LakeText in Look.kt. The night versions are in values-night. -->
+    <color name="paper">#FFFFFF</color>
+    <color name="lake_text">#0A6A96</color>
     <style name="Theme.Parent" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@android:color/white</item>
-        <item name="android:colorAccent">#0A6A96</item>
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:colorAccent">@color/lake_text</item>
     </style>
 </resources>

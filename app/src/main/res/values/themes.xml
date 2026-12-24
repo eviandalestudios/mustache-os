@@ -1,10 +1,22 @@
 <resources>
+    <!-- What Android shows while a screen starts. It can't know the look chosen in Maintenance, so this
+         is always black. KioskScreen then switches to Theme.SpotKiosk.Screen. -->
     <style name="Theme.SpotKiosk" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">#000000</item>
         <item name="android:statusBarColor">#000000</item>
         <item name="android:navigationBarColor">#000000</item>
         <item name="colorPrimary">#3BD36E</item>
         <item name="colorAccent">#3BD36E</item>
+    </style>
+
+    <style name="Theme.SpotKiosk.Screen" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/mo_bg</item>
+        <item name="android:statusBarColor">@color/mo_bg</item>
+        <item name="android:navigationBarColor">@color/mo_bg</item>
+        <item name="android:windowLightStatusBar">@bool/mo_light</item>
+        <item name="android:windowLightNavigationBar">@bool/mo_light</item>
+        <item name="colorPrimary">@color/mo_accent</item>
+        <item name="colorAccent">@color/mo_accent</item>
     </style>
 
     <!-- Maintenance screen (480x800 design, px/1.5 = dp) -->

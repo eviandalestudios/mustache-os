@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Light look (Maintenance > Light or dark). mo_play and mo_on_play stay the same. -->
+    <color name="mo_bg">#FFFFFF</color>
+    <color name="mo_surface">#F3F3F3</color>
+    <color name="mo_surface_2">#EBEBEB</color>
+    <color name="mo_outline">#CFCFCF</color>
+    <color name="mo_accent">#0B7434</color>
+    <color name="mo_warn">#8A5200</color>
+    <color name="mo_danger">#C62828</color>
+    <color name="mo_text">#141414</color>
+    <color name="mo_text_2">#595959</color>
+    <color name="mo_text_dim">#8C8C8C</color>
+    <color name="mo_text_mono">#636363</color>
+    <color name="mo_ripple">#22000000</color>
+    <color name="mo_yoto_waves">#D98C00</color>
+    <bool name="mo_light">true</bool>
+</resources>

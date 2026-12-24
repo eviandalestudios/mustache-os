@@ -21,6 +21,11 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("volume_limit", VolumeLimit.NONE)
         set(v) { sp.edit().putInt("volume_limit", v).commit() }
 
+    /** Light screens instead of the usual black ones (KioskScreen). */
+    var lightLook: Boolean
+        get() = sp.getBoolean("light_look", false)
+        set(v) { sp.edit().putBoolean("light_look", v).commit() }
+
     var setupMode: Boolean
         get() = sp.getBoolean("setup", false)
         set(v) { sp.edit().putBoolean("setup", v).commit() }

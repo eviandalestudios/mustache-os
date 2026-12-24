@@ -292,6 +292,20 @@ if BLUETOOTH:
     until("and play again", lambda: not suspended(MUSIC), 60)
     online(True)
 
+# ---- Dark, like the phone ----
+def corner():
+    b, g, r = cv2.imread(shot(PHONE, "13-dark-home"))[600, 5]
+    return int(r), int(g), int(b)
+assert corner() == (255, 255, 255), corner()
+sh(PHONE, "cmd", "uimode", "night", "yes")
+until("Parent Controls turns dark with the phone", lambda: corner() == (0x0F, 0x14, 0x19))
+find(PHONE, "Extra time")
+tap(PHONE, "^Apps$", scroll=True); time.sleep(1); shot(PHONE, "14-dark-apps"); to_home()
+tap(PHONE, "^Time limits and bedtime$", scroll=True); tap(PHONE, "^Monday to Friday$"); time.sleep(1); shot(PHONE, "15-dark-limit")
+tap(PHONE, "^Cancel$"); shot(PHONE, "16-dark-time")
+tap(PHONE, "^Starts$", scroll=True); time.sleep(1); shot(PHONE, "17-dark-clock"); sh(PHONE, "input", "keyevent", "BACK"); to_home()
+tap(PHONE, "^Activity$", scroll=True); time.sleep(2); shot(PHONE, "18-dark-activity"); to_home()
+
 # ---- Remove ----
 tap(PHONE, "^This player$", scroll=True); tap(PHONE, "Remove this player", scroll=True); tap(PHONE, "^Remove$")
 find(PHONE, "Scan the code")

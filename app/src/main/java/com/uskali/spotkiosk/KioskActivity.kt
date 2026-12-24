@@ -7,7 +7,6 @@ import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
@@ -71,6 +70,7 @@ class KioskActivity : KioskScreen() {
 
     override fun onResume() {
         super.onResume()
+        if (outdatedLook) { recreate(); return } // the new copy does the rest
         // Landing back on the launcher closes any Settings maintenance window, and takes
         // Settings off the lock-task allow-list again (after a Bluetooth pairing popup; this also
         // finishes a lingering Settings task).
@@ -206,7 +206,7 @@ class KioskActivity : KioskScreen() {
             if (parked) append(" · parked")
             if (Kiosk.setupActive(this@KioskActivity)) {
                 append(" · ")
-                color(AMBER) { append("SETUP MODE") }
+                color(getColor(R.color.mo_warn)) { append("SETUP MODE") }
             }
         }
     }
@@ -313,7 +313,6 @@ class KioskActivity : KioskScreen() {
     }
 
     companion object {
-        private val AMBER = Color.rgb(0xF5, 0xB3, 0x35)
         private var lastBounce = 0L
         private val bounces = ArrayDeque<Long>()
         private var parked = false

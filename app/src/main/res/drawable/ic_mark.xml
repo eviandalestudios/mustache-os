@@ -4,11 +4,11 @@
     android:width="26dp" android:height="26dp"
     android:viewportWidth="100" android:viewportHeight="100">
     <path android:pathData="M16 46 A34 34 0 0 1 84 46"
-        android:strokeColor="@color/mo_play" android:strokeWidth="7"
+        android:strokeColor="@color/mo_accent" android:strokeWidth="7"
         android:strokeLineCap="round" android:fillColor="#00000000" />
-    <path android:fillColor="@color/mo_play"
+    <path android:fillColor="@color/mo_accent"
         android:pathData="M14 38 h3 a5 5 0 0 1 5 5 v9 a5 5 0 0 1 -5 5 h-3 a5 5 0 0 1 -5 -5 v-9 a5 5 0 0 1 5 -5 z" />
-    <path android:fillColor="@color/mo_play"
+    <path android:fillColor="@color/mo_accent"
         android:pathData="M83 38 h3 a5 5 0 0 1 5 5 v9 a5 5 0 0 1 -5 5 h-3 a5 5 0 0 1 -5 -5 v-9 a5 5 0 0 1 5 -5 z" />
     <path android:fillColor="@color/mo_text"
         android:pathData="M50 55 a5 5 0 1 0 0.01 0 z" />
