@@ -60,12 +60,18 @@ object Kiosk {
         // answers by itself (see applyPolicy: the answer is no unless a grown-up allowed it). Where
         // other apps' screens are blocked inside an allowed app, that one must get through, or every
         // such question ends in an "App is not available" message.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
-            runCatching { ctx.packageManager.permissionControllerPackageName }.getOrNull()?.let { list = list + it }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) permissionScreen(ctx)?.let { list = list + it }
         if (settings) list = list + SETTINGS
         if (Prefs(ctx).setupMode) list = list + SETTINGS + PLAY_STORE + GMS
         return list.distinct().toTypedArray()
     }
+
+    /** The system app that answers an app's permission question. Its name differs between makers. */
+    private fun permissionScreen(ctx: Context): String? = runCatching {
+        ctx.packageManager.queryIntentActivities(
+            Intent("android.content.pm.action.REQUEST_PERMISSIONS"), PackageManager.MATCH_SYSTEM_ONLY
+        ).firstOrNull()?.activityInfo?.packageName
+    }.getOrNull()
 
     /** Temporarily let com.android.settings run inside lock task (Wi-Fi / Bluetooth buttons).
      *  KioskActivity.onResume turns it back off, which also finishes any Settings task. */
