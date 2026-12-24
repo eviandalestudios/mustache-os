@@ -165,6 +165,13 @@ pin()
 check_home("home-upright")
 assert not guard(), "something runs in the background without a reason"
 
+# ---- A PC can't wipe the PIN: Android protects the data of the app that is in charge ----
+print("pm clear says:", sh(f"pm clear {PKG}").strip(), flush=True)
+time.sleep(3); home()
+assert not any(re.search("Pick 6 digits", n.get("text") or "") for n in nodes()), "pm clear removed the PIN"
+assert "Device Owner" in sh("dumpsys device_policy") or "device owner" in sh("dumpsys device_policy").lower(), "no longer in charge"
+print("ok: the PIN is still there", flush=True)
+
 # ---- Volume limit ----
 open_maintenance(); shot("maintenance")
 loud(); assert volume() == 15, volume()
@@ -199,6 +206,27 @@ def add_apps(count):
 added = add_apps(5)
 assert added, "no apps to add"
 print("added", added)
+
+# ---- What apps may use: nothing extra until a grown-up picks it, app by app ----
+open_maintenance()
+tap(rid="row_permissions", scroll=True); find("What may each app use"); inside("^Done$"); time.sleep(1); shot("may-use")
+line = find("^" + re.escape(added[0]) + "\n")
+if "Nothing more allowed" in line.get("text"):
+    x1, y1, x2, y2 = box(line); sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+    find("^" + re.escape(added[0]) + "$"); time.sleep(1); shot("may-use-app")
+    boxes = [n for n in nodes() if n.get("checkable") == "true"]
+    assert boxes and all(n.get("checked") == "false" for n in boxes), f"{added[0]} may use something nobody allowed"
+    for n in boxes:  # everything it asks for, so it opens like before
+        x1, y1, x2, y2 = box(n); sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}"); time.sleep(0.5)
+    tap("^Done$")
+    find("^1$", rid="val_permissions", scroll=True)
+    tap(rid="row_permissions", scroll=True)
+    find("^" + re.escape(added[0]) + "\n" + re.escape(boxes[0].get("text"))); tap("^Done$")
+    print(f"ok: {added[0]} may now use", [n.get("text") for n in boxes], flush=True)
+else:
+    assert "Asks for nothing more" in line.get("text"), line.get("text")
+    tap("^Done$"); print(f"{added[0]} asks for nothing")
+home()
 find("^" + re.escape(added[0]) + "$", rid="app_label")
 check_home("home-apps-upright")
 tap("^" + re.escape(added[0]) + "$", rid="app_label")
@@ -217,8 +245,18 @@ tap(rid="btn_wifi"); find("^Wi-Fi$"); time.sleep(2); shot(f"wifi-{side}"); home(
 turn(0)
 check_home("home-back-upright")
 
-# ---- After a restart ----
+# ---- Maintenance left open closes by itself ----
+open_maintenance()
+time.sleep(150); assert any(n.get("text") == "Maintenance" for n in nodes()), "Maintenance closed too soon"
+until("Maintenance closes when nobody touches it for 3 minutes", lambda: any(is_(n, "tile_spotify") for n in nodes()), 60)
+assert "mLockTaskModeState=LOCKED" in sh("dumpsys activity activities")
+
+# ---- After a restart, also one in the middle of installing ----
 media("--set 4")
+open_maintenance()
+tap(rid="row_setup", scroll=True); find("^ON", rid="val_setup", scroll=True)
+home(); find("SETUP MODE", rid="status")
+assert "mLockTaskModeState=NONE" in sh("dumpsys activity activities"), "installing should unlock the player"
 adb("reboot"); time.sleep(8); adb("wait-for-device")
 def booted():
     try:  # a shell opened while the player goes down can hang
@@ -227,6 +265,8 @@ def booted():
         return False
 until("restarted", booted, 240)
 find("^" + re.escape(added[0]) + "$", rid="app_label", timeout=120)
+until("locked again after a restart in the middle of installing", lambda: "mLockTaskModeState=LOCKED" in sh("dumpsys activity activities"), 60)
+assert "SETUP MODE" not in (home().get("text") or ""), "installing is still on after a restart"
 until("the guard comes back", guard, 60)
 loud(); until("the limit still holds", lambda: volume() == 9)
 

@@ -3,6 +3,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Never used. They are here so the tests can see who gets them, and when. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
     <application android:label="Test music">
         <activity android:name=".MusicActivity" android:exported="true">
             <intent-filter>
@@ -10,6 +13,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".LeaveActivity" android:exported="true" />
         <service android:name=".MusicService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>

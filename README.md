@@ -10,9 +10,10 @@ A kiosk launcher that turns a cheap Android music player into a kid-proof Spotif
 
 | Layer | Mechanism |
 |---|---|
-| Only Spotify can run | `setLockTaskPackages([self, spotify, settings])` + `startLockTask()` — Home/Recents gone, status bar inert |
+| Only the allowed apps can run | `setLockTaskPackages([self, the apps on the home screen])` + `startLockTask()`: no Recents, no quick settings. Android's Settings is let in only for the moments Maintenance opens it. From Android 11 an allowed app also can't open another app's screens inside itself (a browser page, a share sheet) |
 | Home button → us | `addPersistentPreferredActivity(HOME)` |
-| No new apps | `DISALLOW_INSTALL_APPS`, `DISALLOW_INSTALL_UNKNOWN_SOURCES`, Play Store hidden |
+| No new apps from the player | `DISALLOW_INSTALL_UNKNOWN_SOURCES`, and the Play Store can't come to the front outside **Install or update apps**. (A grown-up can still send an app from Google Play on their own phone; it only shows up once they tick it under **More apps**) |
+| Apps don't help themselves | Android never asks the child for a permission (`PERMISSION_POLICY_AUTO_DENY`). Apps on the home screen get notifications and Bluetooth headphones. Everything else an app asks for (microphone, camera, files, nearby devices, location, contacts and so on) is off until a grown-up turns it on for that app: Maintenance > **What apps may use**, or the parent phone |
 | Vendor bloat gone | `setApplicationHidden()` on everything not allow-listed (reversible) |
 | Volume limit | Maintenance > **Volume limit** (or the parent phone); a small service turns the volume back down when it goes over |
 | Maintenance | tap the top-right corner 5x fast, or long-press the status line; you set a 6-digit PIN on first entry |
@@ -35,6 +36,8 @@ Two modes, toggled from Maintenance:
 - pause it now, or give extra time
 - see what was used and when (the player keeps 14 days)
 - set a volume limit
+- decide per app what it may use: microphone, camera, files, location and so on (all off to begin with)
+- see when the player's clock is in another time zone than the phone, and put it right (bedtime and the daily limit go by the player's clock)
 
 **Pair:** on the player, Maintenance > **Parent phone** shows a code. In Mustache OS Parent Controls tap **Scan the code**. The code works for one phone, only while that screen is open. Anyone who scans it controls the player.
 

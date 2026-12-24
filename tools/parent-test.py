@@ -108,6 +108,18 @@ def awake(dev, on=True):
     sh(dev, "input", "keyevent", "WAKEUP" if on else "SLEEP")
 
 
+def granted(permission):
+    m = re.search(rf"android\.permission\.{permission}: granted=(\w+)", sh(PLAYER, "dumpsys", "package", MUSIC))
+    return bool(m) and m.group(1) == "true"
+
+
+def on_top():
+    """The screen in front on the player, as package/activity."""
+    m = re.search(r"(?:mResumedActivity|topResumedActivity|ResumedActivity)[:=]\s*ActivityRecord\{\S+ \S+ (\S+)",
+                  sh(PLAYER, "dumpsys", "activity", "activities"))
+    return m.group(1) if m else ""
+
+
 def guard_running():
     return "GuardService" in sh(PLAYER, "dumpsys", "activity", "services", OS)
 
@@ -191,17 +203,52 @@ extra = next(a for a in apps if a not in ("Test music", "Spotify", "Yoto"))
 tap(PHONE, f"^Allow {re.escape(extra)}$")
 find(PLAYER, f"^{re.escape(extra)}$", rid="app_label")
 print("ok: allowed", extra); time.sleep(1); shot(PHONE, "3-apps"); shot(PLAYER, "3-extra-app")
+# A new app starts with nothing extra. Give this one all it asks for, so it opens like any app.
+find(PHONE, "Uses nothing extra|May use"); tap(PHONE, f"^{re.escape(extra)}$"); time.sleep(2)
+switches = [n for n in nodes(PHONE) if said(n).endswith(f" for {extra}")]
+for n in switches:
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+    sh(PHONE, "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(0.5)
+if switches:
+    tap(PHONE, "^Save$"); find(PHONE, "May use: "); time.sleep(2)
+print("ok:", extra, "asked for", [said(n) for n in switches])
 tap(PLAYER, f"^{re.escape(extra)}$", rid="app_label")
 until("the added app opens", lambda: not any(n.get("resource-id").endswith("/tile_yoto") for n in nodes(PLAYER)))
 tap(PHONE, f"^Allow {re.escape(extra)}$")
 find(PLAYER, rid="tile_yoto")
 print("ok: taking the app away again closes it")
+
+# ---- What an app may use: nothing extra until a grown-up says so ----
+assert not granted("RECORD_AUDIO") and not granted("CAMERA"), "an app has the microphone or the camera and nobody allowed it"
+tap(PHONE, "^Test music$", scroll=True); find(PHONE, "Everything is off until you turn it on"); time.sleep(1); shot(PHONE, "3-may-use")
+tap(PHONE, "^Microphone for Test music$"); tap(PHONE, "^Save$")
+until("the phone lets the app use the microphone", lambda: granted("RECORD_AUDIO"))
+assert not granted("CAMERA"), "the camera came along with the microphone"
+find(PHONE, "May use: microphone"); shot(PHONE, "3-apps-may-use")
+tap(PHONE, "^Test music$"); find(PHONE, "Everything is off until you turn it on")
+tap(PHONE, "^Microphone for Test music$"); tap(PHONE, "^Save$")
+until("and takes it away again", lambda: not granted("RECORD_AUDIO"))
 to_home()
 
 # ---- Music with the screen off counts, and pause stops it ----
 tap(PLAYER, rid="tile_yoto")
 until("music plays", playing)
 find(PHONE, "Using Test music")
+# The app asked for the microphone when it opened. Nobody was asked, and it didn't get it.
+find(PLAYER, "Test music playing"); assert not granted("RECORD_AUDIO"), "an app got the microphone by asking the child"
+print("ok: an app that asks for more gets no question and no microphone")
+
+# ---- An allowed app can't show another app's screens inside itself (Android 11 and newer can stop that) ----
+API = int(sh(PLAYER, "getprop", "ro.build.version.sdk").strip())
+for how in ("share", "settings"):
+    sh(PLAYER, "am", "start", "-n", f"{MUSIC}/.LeaveActivity", "--es", "how", how); time.sleep(4)
+    top = on_top(); shot(PLAYER, f"4-leave-{how}")
+    print(f"an allowed app tried to open '{how}' inside itself; in front now: {top}", flush=True)
+    if API >= 30:
+        assert top.startswith(MUSIC + "/"), f"an allowed app got out through '{how}': {top}"
+    sh(PLAYER, "input", "keyevent", "HOME"); find(PLAYER, rid="status")
+assert "mLockTaskModeState=LOCKED" in sh(PLAYER, "dumpsys", "activity", "activities"), "not locked any more"
+assert playing(), "the music stopped"
 awake(PLAYER, False); time.sleep(65)
 find(PHONE, r"^[1-9]\d* min$"); print("ok: listening with the screen off counts")
 shot(PHONE, "4-playing")
@@ -245,6 +292,15 @@ tap(PHONE, "^Monday to Friday$"); shot(PHONE, "7-limit"); tap(PHONE, "^1 h$")
 tap(PHONE, "^Bedtime$", scroll=True, last=True); find(PHONE, "Nothing plays from"); time.sleep(1); shot(PHONE, "8-time")
 adb(PLAYER, "root"); time.sleep(3); adb(PLAYER, "wait-for-device"); forward()
 sh(PLAYER, "settings", "put", "global", "auto_time", "0")
+
+# ---- The player's clock in another time zone: the phone says so, and can put it right ----
+sh(PLAYER, "settings", "put", "global", "auto_time_zone", "0")
+sh(PLAYER, "cmd alarm set-timezone Pacific/Honolulu; setprop persist.sys.timezone Pacific/Honolulu; am broadcast -a android.intent.action.TIMEZONE_CHANGED")
+sh(PHONE, "input", "swipe", "300", "500", "300", "1100", "200")
+find(PHONE, "The player's clock is .* (behind|ahead of) this phone", timeout=60); time.sleep(1); shot(PHONE, "8-other-time-zone")
+tap(PHONE, "^Use this phone's time zone$")
+until("the phone put the player's clock in its own time zone",
+      lambda: "Honolulu" not in sh(PLAYER, "getprop", "persist.sys.timezone") and not any("The player's clock is" in said(n) for n in nodes(PHONE)), 60)
 day = time.strftime("%m%d", time.gmtime())
 sh(PLAYER, f"date {day}1200$(date +%Y).00"); time.sleep(2)
 sh(PLAYER, "input", "keyevent", "HOME"); tap(PLAYER, rid="tile_yoto")
