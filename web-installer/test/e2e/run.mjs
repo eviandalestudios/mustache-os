@@ -26,6 +26,8 @@ try {
     check(await page.locator("#done").isVisible(), "fresh tablet reaches the Done screen");
     check(fake.pushed > 1000000, `APK copied (${fake.pushed} bytes)`);
     check(fake.shells.includes("dpm set-device-owner com.uskali.spotkiosk/.AdminReceiver"), "device owner set");
+    const stored = await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
+    check(stored.length === 0, `no connection key is left in the browser (${stored.join(", ") || "nothing stored"})`);
     await page.close();
 
     // 2. A tablet that never answers the permission question times out with a way forward.

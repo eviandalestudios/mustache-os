@@ -7,12 +7,11 @@
   "license": "MIT",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test test/provision.test.mjs",
+    "test": "node --test test/provision.test.mjs test/apk-cert.test.mjs",
     "serve": "node serve.mjs"
   },
   "dependencies": {
     "@yume-chan/adb": "2.6.4",
-    "@yume-chan/adb-credential-web": "2.1.0",
     "@yume-chan/adb-daemon-webusb": "2.3.2",
     "@yume-chan/stream-extra": "2.6.1"
   },
