@@ -12,6 +12,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.net.ConnectivityManager
@@ -29,12 +31,15 @@ import com.eviandalestudios.mustache.link.Answerer
 import com.eviandalestudios.mustache.link.DEFAULT_PORT
 import com.eviandalestudios.mustache.link.PlayerServer
 import com.eviandalestudios.mustache.link.SERVICE_TYPE
+import androidx.core.content.ContextCompat
 import kotlin.math.abs
 
 /**
- * Runs only while a parent phone is paired (or being paired). Keeps the time, applies the rules
- * when the clock says so, and answers the parent's phone on the home Wi-Fi. No wake locks: with
- * the screen off and nothing playing it does nothing but wait.
+ * Runs only while there is something to look after. No wake locks: with the screen off and nothing
+ * playing it does nothing but wait.
+ *  - A parent phone is paired (or being paired): keeps the time, applies the rules when the clock
+ *    says so, and answers the parent's phone on the home Wi-Fi.
+ *  - A volume limit is set: turns the volume back down when it goes over. No clock, no network.
  */
 class GuardService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -43,6 +48,7 @@ class GuardService : Service() {
     private var nsd: NsdManager.RegistrationListener? = null
     private var bluetooth: BluetoothLink? = null
     private var alarmAt = 0L
+    private var linked = false
 
     private val events = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -52,7 +58,15 @@ class GuardService : Service() {
         }
     }
     private val playback = object : AudioManager.AudioPlaybackCallback() {
-        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) = onTick()
+        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) { limitVolume(); onTick() }
+    }
+    private val volume = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = VolumeLimit.enforce(applicationContext)
+    }
+    /** Headphones came or went, and Android remembers a volume for each of them. */
+    private val devices = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(d: Array<out AudioDeviceInfo>?) = limitVolume()
+        override fun onAudioDevicesRemoved(d: Array<out AudioDeviceInfo>?) = limitVolume()
     }
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(n: Network) { handler.post { announce() } }
@@ -61,13 +75,34 @@ class GuardService : Service() {
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("guard", "Parent phone", NotificationManager.IMPORTANCE_MIN))
+        nm.createNotificationChannel(NotificationChannel("guard", "Mustache OS", NotificationManager.IMPORTANCE_MIN))
         val note = Notification.Builder(this, "guard").setSmallIcon(R.drawable.ic_mark)
-            .setContentTitle("A grown-up's phone looks after this player").build()
+            .setContentTitle("A grown-up set limits on this player").build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
             startForeground(1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
         else startForeground(1, note)
 
+        val audio = getSystemService(AudioManager::class.java)
+        audio.registerAudioPlaybackCallback(playback, handler)
+        audio.registerAudioDeviceCallback(devices, handler)
+        // Only Android itself can send this one.
+        ContextCompat.registerReceiver(this, volume, IntentFilter("android.media.VOLUME_CHANGED_ACTION"), ContextCompat.RECEIVER_NOT_EXPORTED)
+        running = this
+        limitVolume()
+        onTick()
+    }
+
+    /** Once now, and once when the sound has really moved to the new headphones. */
+    private fun limitVolume() {
+        VolumeLimit.enforce(applicationContext)
+        handler.removeCallbacks(late)
+        handler.postDelayed(late, 1_000)
+    }
+    private val late = Runnable { VolumeLimit.enforce(applicationContext) }
+
+    /** Everything for the parent phone. */
+    private fun openLink() {
+        linked = true
         val app = applicationContext
         val answerer = Answerer({ Controls.keyOf(app, it) }, { id, r -> Controls.handle(app, id, r) })
         server = runCatching { PlayerServer(DEFAULT_PORT, answerer) }.recoverCatching { PlayerServer(0, answerer) }
@@ -80,10 +115,21 @@ class GuardService : Service() {
             addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
         })
-        getSystemService(AudioManager::class.java).registerAudioPlaybackCallback(playback, handler)
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
-        running = this
-        onTick()
+    }
+
+    private fun closeLink() {
+        linked = false
+        port = 0; alarmAt = 0L
+        runCatching { unregisterReceiver(events) }
+        runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network) }
+        nsd?.let { l -> runCatching { getSystemService(NsdManager::class.java).unregisterService(l) } }
+        nsd = null
+        getSystemService(AlarmManager::class.java).cancel(alarmIntent())
+        runCatching { server?.close() }
+        server = null
+        bluetooth?.stop()
+        bluetooth = null
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -92,15 +138,13 @@ class GuardService : Service() {
     }
 
     override fun onDestroy() {
-        running = null; port = 0
+        running = null
+        if (linked) closeLink()
         handler.removeCallbacksAndMessages(null)
-        runCatching { unregisterReceiver(events) }
-        getSystemService(AudioManager::class.java).unregisterAudioPlaybackCallback(playback)
-        runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network) }
-        nsd?.let { l -> runCatching { getSystemService(NsdManager::class.java).unregisterService(l) } }
-        getSystemService(AlarmManager::class.java).cancel(alarmIntent())
-        runCatching { server?.close() }
-        bluetooth?.stop()
+        runCatching { unregisterReceiver(volume) }
+        val audio = getSystemService(AudioManager::class.java)
+        audio.unregisterAudioPlaybackCallback(playback)
+        audio.unregisterAudioDeviceCallback(devices)
         super.onDestroy()
     }
 
@@ -108,6 +152,9 @@ class GuardService : Service() {
 
     private fun onTick() {
         handler.removeCallbacks(tick)
+        val link = needsLink(applicationContext)
+        if (link && !linked) openLink() else if (!link && linked) closeLink()
+        if (!link) return // only here for the volume
         val next = Controls.tick(applicationContext)
         if (Controls.isPairing || Controls.rules(applicationContext).bluetooth) bluetooth?.start() else bluetooth?.stop()
         val screenOn = getSystemService(PowerManager::class.java).isInteractive
@@ -129,6 +176,7 @@ class GuardService : Service() {
 
     /** Lets the phone find the player again after the router gave it another address. */
     private fun announce() {
+        if (!linked) return
         val manager = getSystemService(NsdManager::class.java)
         nsd?.let { l -> runCatching { manager.unregisterService(l) } }
         val listener = object : NsdManager.RegistrationListener {
@@ -156,14 +204,17 @@ class GuardService : Service() {
         /** Something started or stopped: count and check now. */
         fun poke() { running?.let { it.handler.post(it.tick) } }
 
-        /** Start or stop, whichever fits the paired phones. */
+        private fun needsLink(ctx: Context) = Controls.phones(ctx).isNotEmpty() || Controls.isPairing
+
+        /** Start or stop, whichever fits the paired phones and the volume limit. */
         fun sync(ctx: Context) {
             val app = ctx.applicationContext
             val i = Intent(app, GuardService::class.java)
-            val needed = Kiosk.isOwner(app) && (Controls.phones(app).isNotEmpty() || Controls.isPairing)
+            val needed = Kiosk.isOwner(app) && (needsLink(app) || VolumeLimit.isOn(app))
             if (!needed) { app.stopService(i); return }
             if (running == null) runCatching { app.startForegroundService(i) }
                 .onFailure { Log.w(AdminReceiver.TAG, "guard: ${it.message}") }
+            else poke()
         }
     }
 }

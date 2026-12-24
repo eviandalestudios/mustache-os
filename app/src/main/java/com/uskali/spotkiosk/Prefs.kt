@@ -16,6 +16,11 @@ class Prefs(ctx: Context) {
         get() = sp.getString("target", Kiosk.SPOTIFY)!!
         set(v) { sp.edit().putString("target", v).remove("policy_stamp").commit() }
 
+    /** Loudest volume in percent; 100 = no limit (VolumeLimit). */
+    var volumeLimit: Int
+        get() = sp.getInt("volume_limit", VolumeLimit.NONE)
+        set(v) { sp.edit().putInt("volume_limit", v).commit() }
+
     var setupMode: Boolean
         get() = sp.getBoolean("setup", false)
         set(v) { sp.edit().putBoolean("setup", v).commit() }

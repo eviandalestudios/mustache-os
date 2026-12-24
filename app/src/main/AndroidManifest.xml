@@ -59,12 +59,14 @@
             </intent-filter>
         </activity>
 
-        <!-- Hidden maintenance screen: reached via long-press or hot corner + PIN -->
+        <!-- Hidden maintenance screen: reached via long-press or hot corner + PIN.
+             "behind", here and below: held the way the home screen is (see KioskScreen). -->
         <activity
             android:name=".AdminActivity"
             android:exported="false"
             android:lockTaskMode="if_whitelisted"
-            android:screenOrientation="portrait" />
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:screenOrientation="behind" />
 
         <!-- Wi-Fi / Bluetooth buttons on the home screen: our pages, not system Settings. -->
         <activity
@@ -72,19 +74,22 @@
             android:exported="false"
             android:lockTaskMode="if_whitelisted"
             android:windowSoftInputMode="adjustResize"
-            android:screenOrientation="portrait" />
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:screenOrientation="behind" />
         <activity
             android:name=".BluetoothActivity"
             android:exported="false"
             android:lockTaskMode="if_whitelisted"
-            android:screenOrientation="portrait" />
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:screenOrientation="behind" />
 
         <!-- Maintenance > Parent phone: pairing QR code and the list of paired phones -->
         <activity
             android:name=".ParentPhoneActivity"
             android:exported="false"
             android:lockTaskMode="if_whitelisted"
-            android:screenOrientation="portrait" />
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:screenOrientation="behind" />
         <service
             android:name=".GuardService"
             android:exported="false"

@@ -8,7 +8,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 
 /**
  * Base for the Mustache OS Wi-Fi and Bluetooth pages. These replace the system Settings pages the
@@ -17,7 +16,7 @@ import androidx.appcompat.app.AppCompatActivity
  *
  * Android's own pages are still one tap away under "More options", behind the grown-ups PIN.
  */
-abstract class ConnectActivity : AppCompatActivity() {
+abstract class ConnectActivity : KioskScreen() {
 
     protected abstract val pageTitle: String
     protected abstract val settingsTarget: SettingsTarget

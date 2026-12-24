@@ -11,7 +11,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -20,7 +19,7 @@ import java.text.DateFormat
 import java.util.Date
 
 /** Maintenance > Parent phone. The code on this screen hands one phone the key to this player. */
-class ParentPhoneActivity : AppCompatActivity() {
+class ParentPhoneActivity : KioskScreen() {
     private val handler = Handler(Looper.getMainLooper())
     private var dialog: AlertDialog? = null
     private var tries = 0

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen part, shared by the player and tablet layouts. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Wordmark lockup -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <ImageView
+            android:layout_width="17dp"
+            android:layout_height="17dp"
+            android:src="@drawable/ic_mark"
+            android:contentDescription="MustacheOS" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="MUSTACHEOS"
+            android:textColor="@color/mo_text"
+            android:textSize="8sp"
+            android:letterSpacing="0.06"
+            android:fontFamily="@font/unbounded"
+            android:fontVariationSettings="'wght' 700" />
+    </LinearLayout>
+</merge>

@@ -77,6 +77,10 @@ class ParentModel(app: Application) : AndroidViewModel(app) {
         message = "Couldn't reach the player, so no extra time was given. Wake it up and try again."
     }
 
+    fun limitVolume(percent: Int) = ask(Request.SetVolumeLimit(percent)) {
+        message = "Couldn't reach the player, so the volume limit didn't change. Wake it up and try again."
+    }
+
     /** Sends waiting changes, or just asks how things are. */
     fun refresh() = ask(null) {}
 

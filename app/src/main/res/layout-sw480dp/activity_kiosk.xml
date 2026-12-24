@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home on a tablet held upright. KioskScreen draws it larger, so 400dp wide or more. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/mo_bg">
+
+    <LinearLayout
+        android:id="@+id/shell"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingStart="19dp"
+        android:paddingEnd="19dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="30dp">
+
+        <include layout="@layout/home_wordmark" />
+        <Space android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+        <include layout="@layout/home_clock" />
+        <Space android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+        <include layout="@layout/home_tiles" />
+        <!-- Added apps: rows of tiles; scrolls when there are more than fit (KioskActivity) -->
+        <ScrollView
+            android:id="@+id/row_more"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:visibility="gone">
+            <LinearLayout
+                android:id="@+id/more_apps"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
+        <include layout="@layout/home_radio" />
+    </LinearLayout>
+
+    <include layout="@layout/home_overlay" />
+</FrameLayout>

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen part, shared by the player and tablet layouts. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Play tile -->
+    <LinearLayout
+        android:id="@+id/tile_spotify"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/home_play_height"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:background="@drawable/bg_tile"
+        android:clickable="true"
+        android:focusable="true"
+        android:contentDescription="Spotify">
+        <ImageView
+            android:id="@+id/tile_glyph"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:src="@drawable/ic_play"
+            android:tint="@color/mo_on_play"
+            android:importantForAccessibility="no" />
+        <TextView
+            android:id="@+id/tile_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Tap to listen"
+            android:textColor="@color/mo_on_play"
+            android:textSize="16sp"
+            android:fontFamily="@font/unbounded"
+            android:fontVariationSettings="'wght' 700" />
+    </LinearLayout>
+
+    <!-- Second row: My songs (Twirl) and Yoto, each shown only when installed -->
+    <LinearLayout
+        android:id="@+id/row_apps"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <!-- My songs: Twirl, the FM-1's songs (shown when Twirl is installed) -->
+        <LinearLayout
+            android:id="@+id/tile_twirl"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:background="@drawable/bg_tile_twirl"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone"
+            android:contentDescription="My songs">
+            <ImageView
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:src="@drawable/ic_twirl"
+                android:importantForAccessibility="no" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="My songs"
+                android:textColor="@color/mo_text"
+                android:textSize="14sp"
+                android:fontFamily="@font/unbounded"
+                android:fontVariationSettings="'wght' 700" />
+        </LinearLayout>
+
+        <!-- Yoto: the Yoto app (shown when installed) -->
+        <LinearLayout
+            android:id="@+id/tile_yoto"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:background="@drawable/bg_tile_twirl"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone"
+            android:contentDescription="Yoto">
+            <ImageView
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:src="@drawable/ic_yoto"
+                android:importantForAccessibility="no" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="Yoto"
+                android:textColor="@color/mo_text"
+                android:textSize="14sp"
+                android:fontFamily="@font/unbounded"
+                android:fontVariationSettings="'wght' 700" />
+        </LinearLayout>
+    </LinearLayout>
+</merge>

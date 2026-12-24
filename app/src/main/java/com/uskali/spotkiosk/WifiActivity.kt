@@ -227,7 +227,7 @@ class WifiActivity : ConnectActivity() {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
             setContentView(view)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            window?.setLayout((resources.displayMetrics.widthPixels * 0.88f).toInt(), WindowManager.LayoutParams.WRAP_CONTENT)
+            window?.setLayout(cardWidth, WindowManager.LayoutParams.WRAP_CONTENT)
             window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
         }
         view.findViewById<CheckBox>(R.id.pw_show).setOnCheckedChangeListener { _, show ->

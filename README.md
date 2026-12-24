@@ -14,7 +14,12 @@ A kiosk launcher that turns a cheap Android music player into a kid-proof Spotif
 | Home button → us | `addPersistentPreferredActivity(HOME)` |
 | No new apps | `DISALLOW_INSTALL_APPS`, `DISALLOW_INSTALL_UNKNOWN_SOURCES`, Play Store hidden |
 | Vendor bloat gone | `setApplicationHidden()` on everything not allow-listed (reversible) |
+| Volume limit | Maintenance > **Volume limit** (or the parent phone); a small service turns the volume back down when it goes over |
 | Maintenance | tap the top-right corner 5x fast, or long-press the status line; you set a 6-digit PIN on first entry |
+
+**Tablets:** the same screens drawn larger, upright or sideways, with a grid of app tiles. Follows the tablet's auto-rotate setting. Small players stay upright.
+
+**More apps:** Maintenance > **Install or update apps**, install from the Play Store, then Maintenance > **More apps** and tick it. It gets a tile on the home screen and runs inside the lock like Spotify does. The parent phone can tick the same list.
 
 Two modes, toggled from Maintenance:
 
@@ -29,6 +34,7 @@ Two modes, toggled from Maintenance:
 - daily limits for weekdays and weekends, a limit per app, and a bedtime
 - pause it now, or give extra time
 - see what was used and when (the player keeps 14 days)
+- set a volume limit
 
 **Pair:** on the player, Maintenance > **Parent phone** shows a code. In Mustache OS Parent Controls tap **Scan the code**. The code works for one phone, only while that screen is open. Anyone who scans it controls the player.
 
@@ -36,7 +42,7 @@ Two modes, toggled from Maintenance:
 
 **When the player is out of reach** it keeps following its rules by itself, also after a restart. Changes wait on the phone until the app next reaches the player. The phone only talks to the player while the app is open.
 
-Without a paired phone, none of this runs.
+Without a paired phone, none of this runs (a volume limit set in Maintenance does, on its own).
 
 Mustache OS Parent Controls goes out through Google Play (package `com.eviandalestudios.mustacheosparentcontrols`): raise `versionCode` in `parent/build.gradle.kts`, double-click `tools\play-build.cmd` and type the upload key's password, then run `node tools/play_upload.js`. Mustache OS itself stays off Play.
 
@@ -45,6 +51,7 @@ Mustache OS Parent Controls goes out through Google Play (package `com.eviandale
 | `app/` | Mustache OS, on the player |
 | `parent/` | Mustache OS Parent Controls, on the phone |
 | `link/` | What both share: the rules, the messages, the encrypted connection. Plain Kotlin, tested without Android |
+| `tools/screens-test.py` | Home screen, volume limit and More apps on one emulator, at the size of a G7 and of a Tab A7 Lite |
 | `tools/parent-test.py` | Runs both on two emulators; GitHub runs it for every pull request that touches them |
 
 ## Build / emulator / provision
@@ -90,7 +97,7 @@ Mustache OS checks for both on the player. If it applies, the grown-ups Maintena
 
 ## Battery
 
-Cheap players have small batteries (the G7: 2000 mAh). Mustache OS keeps its own share near zero: no wake locks, and no background service unless a parent phone is paired (then a small one counts time and answers the phone). What it does to stretch the battery:
+Cheap players have small batteries (the G7: 2000 mAh). Mustache OS keeps its own share near zero: no wake locks, and no background service unless a parent phone is paired or a volume limit is set (then a small one counts time, answers the phone and watches the volume). What it does to stretch the battery:
 
 - Screen off after 1 minute (music keeps playing). Stays on while charging.
 - Auto-brightness on players that have a light sensor.

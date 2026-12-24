@@ -19,6 +19,9 @@ sealed interface Request {
     @Serializable @SerialName("rules") data class SetRules(val rules: Rules) : Request
     /** Limits and bedtime off for [minutes] from now. 0 ends extra time. */
     @Serializable @SerialName("time") data class GiveTime(val minutes: Int) : Request
+    /** Loudest volume in percent, 100 = no limit. Only for players that send [PlayerStatus.volumeLimit].
+     *  Not in [Rules]: an older app that doesn't know it would erase it with its next change. */
+    @Serializable @SerialName("volume") data class SetVolumeLimit(val percent: Int) : Request
     @Serializable @SerialName("log") data object GetLog : Request
     /** This phone lets go of the player. */
     @Serializable @SerialName("unpair") data object Unpair : Request
@@ -51,6 +54,8 @@ data class PlayerStatus(
     val unlocked: Boolean = false,
     /** Why Bluetooth can't be used on this player right now, in words for the parent. null = it can. */
     val bluetoothProblem: String? = null,
+    /** Loudest volume in percent, 100 = no limit. null = this player's Mustache OS is too old for it. */
+    val volumeLimit: Int? = null,
 )
 
 @Serializable
