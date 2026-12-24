@@ -69,6 +69,10 @@ class AdminActivity : KioskScreen() {
             prefs.mode = if (prefs.mode == Prefs.Mode.SHELL) Prefs.Mode.PASSTHROUGH else Prefs.Mode.SHELL
             refresh()
         }
+        row(R.id.row_look) {
+            prefs.lightLook = !prefs.lightLook
+            recreate()
+        }
         row(R.id.row_pin) { pins.unlock("Current PIN") { pins.setNew { toast("PIN changed") } } }
 
         // Phone settings
@@ -198,7 +202,8 @@ class AdminActivity : KioskScreen() {
         text(R.id.val_volume, if (loudest == VolumeLimit.NONE) "NONE" else "$loudest%", R.color.mo_text_2)
         text(R.id.val_mode,
             if (prefs.mode == Prefs.Mode.SHELL) "HOME SCREEN" else "OPEN APP",
-            R.color.mo_play)
+            R.color.mo_accent)
+        text(R.id.val_look, if (prefs.lightLook) "LIGHT" else "DARK", R.color.mo_text_2)
         text(R.id.val_find, if (prefs.findMyPlayer) "ON" else "OFF", R.color.mo_text_2)
         val phones = Controls.phones(this).size
         text(R.id.val_parent, if (phones == 0) "NONE" else "$phones", R.color.mo_text_2)

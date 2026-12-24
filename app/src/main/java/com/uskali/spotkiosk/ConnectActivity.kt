@@ -114,7 +114,7 @@ abstract class ConnectActivity : KioskScreen() {
         findViewById<TextView>(R.id.title_power).text = title
         findViewById<TextView>(R.id.val_power).apply {
             text = when (on) { true -> "ON"; false -> "OFF"; null -> "…" }
-            setTextColor(getColor(if (on == true) R.color.mo_play else R.color.mo_text_2))
+            setTextColor(getColor(if (on == true) R.color.mo_accent else R.color.mo_text_2))
         }
         findViewById<View>(R.id.row_power).setOnClickListener { onClick() }
     }
@@ -149,7 +149,7 @@ abstract class ConnectActivity : KioskScreen() {
         val row = layoutInflater.inflate(R.layout.connect_row, list, false)
         row.findViewById<TextView>(R.id.row_title).apply {
             text = title
-            if (highlight) setTextColor(getColor(R.color.mo_play))
+            if (highlight) setTextColor(getColor(R.color.mo_accent))
         }
         row.findViewById<TextView>(R.id.row_hint).apply {
             text = hint ?: ""; visibility = if (hint == null) View.GONE else View.VISIBLE

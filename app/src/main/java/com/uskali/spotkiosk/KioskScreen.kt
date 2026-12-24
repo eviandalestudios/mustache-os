@@ -11,6 +11,7 @@ import android.view.WindowManager
 import android.widget.ScrollView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 
 /**
  * Base of every Mustache OS screen. They are drawn for the G7 (320dp wide). A tablet gets the same
@@ -20,8 +21,12 @@ import androidx.appcompat.app.AppCompatActivity
 abstract class KioskScreen : AppCompatActivity() {
 
     private var tablet = false
+    private var light = false
 
     override fun attachBaseContext(base: Context) {
+        light = Prefs(base).lightLook
+        // Per screen, not for the whole app: that would restart the home screen behind Maintenance.
+        delegate.localNightMode = if (light) AppCompatDelegate.MODE_NIGHT_NO else AppCompatDelegate.MODE_NIGHT_YES
         val conf = base.resources.configuration
         // Same line as the layout-sw480dp folders. Phones and small players are 320 to 450dp.
         tablet = conf.smallestScreenWidthDp >= 480
@@ -33,6 +38,7 @@ abstract class KioskScreen : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.Theme_SpotKiosk_Screen)
         super.onCreate(savedInstanceState)
         // Follows the player's own auto-rotate setting.
         if (tablet) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
@@ -74,6 +80,9 @@ abstract class KioskScreen : AppCompatActivity() {
 
     /** A question or list on top takes the touches; its coming and going counts as someone being here. */
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); stayOpen() }
+
+    /** Light or dark was changed while this screen was in the background: it has to be drawn again. */
+    val outdatedLook: Boolean get() = light != Prefs(this).lightLook
 
     /** Width for the PIN and password cards: most of a small screen, not of a wide one. */
     val cardWidth: Int get() = minOf(

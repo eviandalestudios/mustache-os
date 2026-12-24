@@ -138,7 +138,7 @@ class WifiActivity : ConnectActivity() {
                 sec == Sec.EAP -> "Work or school sign-in (use More options)"
                 else -> "Password"
             }
-            addRow(ssid, hint, bars(r.level), if (isCurrent) R.color.mo_play else R.color.mo_text_2,
+            addRow(ssid, hint, bars(r.level), if (isCurrent) R.color.mo_accent else R.color.mo_text_2,
                 highlight = isCurrent,
                 onLong = if (isSaved) ({ forget(ssid) }) else null
             ) { onTap(ssid, sec, isCurrent, isSaved) }

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Maintenance (grown-ups). 480x800 @ 240dpi design; px/1.5 = dp. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/mo_bg"
@@ -148,6 +149,13 @@
                 <TextView style="@style/AdminRowHint" android:text="Show the home screen, or open the main app straight away." />
             </LinearLayout>
             <TextView android:id="@+id/val_mode" style="@style/AdminRowValue" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/row_look" style="@style/AdminRow">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/title_look" style="@style/AdminRowTitle" android:text="Light or dark" />
+                <TextView style="@style/AdminRowHint" android:text="Colors of the home screen and these pages." />
+            </LinearLayout>
+            <TextView android:id="@+id/val_look" style="@style/AdminRowValue" />
         </LinearLayout>
         <LinearLayout android:id="@+id/row_pin" style="@style/AdminRow">
             <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
