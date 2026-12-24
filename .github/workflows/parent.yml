@@ -86,21 +86,6 @@ jobs:
           python3 -u tools/parent-test.py emulator-5554 emulator-5556 apks/app/build/outputs/apk/debug/app-debug.apk \
             apks/parent/build/outputs/apk/debug/parent-debug.apk \
             apks/tools/test-music/build/outputs/apk/debug/test-music-debug.apk screenshots ${{ matrix.extra }}
-      - name: Pictures in the log
-        if: always()
-        run: |
-          pip install -q pillow
-          python3 - <<'PY'
-          import base64, glob, io, os
-          from PIL import Image
-          for f in sorted(glob.glob("screenshots/*.png")):
-              n = os.path.basename(f)[:-4]
-              if not any(k in n for k in ("light", "dark", "failed", "not-found", "back-upright", "wifi", "more-apps")): continue
-              try: im = Image.open(f).convert("RGB")
-              except Exception as e: print(n, e); continue
-              im.thumbnail((720, 720)); b = io.BytesIO(); im.save(b, "JPEG", quality=80)
-              print("PIC", n, base64.b64encode(b.getvalue()).decode())
-          PY
       - if: always()
         run: |
           mkdir -p screenshots
