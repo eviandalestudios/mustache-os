@@ -21,6 +21,32 @@ Two modes, toggled from Maintenance:
 - **Shell** (default) — black screen, clock, one green tile, Wi-Fi and Bluetooth buttons (Mustache OS's own simple pages; Android's full settings stay behind the PIN). Spotify opens on tap.
 - **Passthrough** — the launcher is invisible; it immediately re-opens Spotify whenever it appears. Pure appliance.
 
+## Parent phone (Mustache OS Parent Controls)
+
+`parent/` is an Android app for a grown-up's phone that controls the player:
+
+- choose which apps are on the player
+- daily limits for weekdays and weekends, a limit per app, and a bedtime
+- pause it now, or give extra time
+- see what was used and when (the player keeps 14 days)
+
+**Pair:** on the player, Maintenance > **Parent phone** shows a code. In Mustache OS Parent Controls tap **Scan the code**. The code works for one phone, only while that screen is open. Anyone who scans it controls the player.
+
+**How they talk:** directly, over the home Wi-Fi. Bluetooth is a switch in the app (This player > Bluetooth), for when there is no shared Wi-Fi. There is no server and no account. Everything is encrypted with a key that is only in the code on the player's screen, and the rules and the log stay on the two devices.
+
+**When the player is out of reach** it keeps following its rules by itself, also after a restart. Changes wait on the phone until the app next reaches the player. The phone only talks to the player while the app is open.
+
+Without a paired phone, none of this runs.
+
+Mustache OS Parent Controls goes out through Google Play (package `com.eviandalestudios.mustacheosparentcontrols`): raise `versionCode` in `parent/build.gradle.kts`, double-click `tools\play-build.cmd` and type the upload key's password, then run `node tools/play_upload.js`. Mustache OS itself stays off Play.
+
+| Module | What it is |
+|---|---|
+| `app/` | Mustache OS, on the player |
+| `parent/` | Mustache OS Parent Controls, on the phone |
+| `link/` | What both share: the rules, the messages, the encrypted connection. Plain Kotlin, tested without Android |
+| `tools/parent-test.py` | Runs both on two emulators; GitHub runs it for every pull request that touches them |
+
 ## Build / emulator / provision
 
 The full day-of checklist for the real device is in **[INSTALL.md](INSTALL.md)**. Quick reference:
@@ -64,7 +90,7 @@ Mustache OS checks for both on the player. If it applies, the grown-ups Maintena
 
 ## Battery
 
-Cheap players have small batteries (the G7: 2000 mAh). Mustache OS keeps its own share near zero: no background service, no wake locks. What it does to stretch the battery:
+Cheap players have small batteries (the G7: 2000 mAh). Mustache OS keeps its own share near zero: no wake locks, and no background service unless a parent phone is paired (then a small one counts time and answers the phone). What it does to stretch the battery:
 
 - Screen off after 1 minute (music keeps playing). Stays on while charging.
 - Auto-brightness on players that have a light sensor.

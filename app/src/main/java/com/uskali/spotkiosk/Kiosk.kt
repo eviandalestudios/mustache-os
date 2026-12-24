@@ -44,7 +44,15 @@ object Kiosk {
     /** Packages that may run while we're in lock-task mode. Settings is NOT here: it is
      *  allow-listed only for the moment the kiosk itself opens it (see setSettingsAllowed),
      *  otherwise the gear on the SystemUI volume popup is a way out into Settings. */
-    fun allowedPackages(ctx: Context) = arrayOf(ctx.packageName, target(ctx), TWIRL, YOTO)
+    fun allowedPackages(ctx: Context) = (listOf(ctx.packageName) + Controls.usableApps(ctx)).toTypedArray()
+
+    /** The apps a player has without a parent phone saying otherwise. */
+    fun defaultApps(ctx: Context) = setOf(target(ctx), TWIRL, YOTO)
+
+    /** Put the current allow-list in force (the parent's rules or the clock changed it). */
+    fun refreshLockTask(ctx: Context) {
+        dpm(ctx).setLockTaskPackages(AdminReceiver.component(ctx), lockTaskPackages(ctx, settings = false))
+    }
 
     private fun lockTaskPackages(ctx: Context, settings: Boolean): Array<String> {
         var list = allowedPackages(ctx).toList()
@@ -230,7 +238,8 @@ object Kiosk {
         val a11y = ctx.getSystemService(AccessibilityManager::class.java)
         val homes = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
             .map { it.activityInfo.packageName }
-        val keep = allowedPackages(ctx).toSet() + PLAY_STORE + GMS + GSF + homes +
+        // An app a parent switched off is suspended, not hidden: hiding can sign it out.
+        val keep = Controls.knownApps(ctx) + ctx.packageName + PLAY_STORE + GMS + GSF + homes +
             imm.enabledInputMethodList.map { it.packageName } +
             a11y.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
                 .map { it.resolveInfo.serviceInfo.packageName } +
@@ -342,6 +351,7 @@ object Kiosk {
         Manifest.permission.ACCESS_COARSE_LOCATION,
         "android.permission.BLUETOOTH_SCAN",
         "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_ADVERTISE", // the parent phone over Bluetooth
         "android.permission.NEARBY_WIFI_DEVICES"
     )
 
@@ -356,11 +366,22 @@ object Kiosk {
     fun isAdbLocked(ctx: Context): Boolean =
         ctx.getSystemService(UserManager::class.java).hasUserRestriction(UserManager.DISALLOW_DEBUGGING_FEATURES)
 
+    /** Whether a PC can really connect: not blocked here, and debugging is on in Android itself. */
+    fun isAdbOn(ctx: Context): Boolean = !isAdbLocked(ctx) &&
+        listOf(Settings.Global.ADB_ENABLED, "adb_wifi_enabled").any { name ->
+            runCatching { Settings.Global.getInt(ctx.contentResolver, name, 0) == 1 }.getOrDefault(false)
+        }
+
     fun setAdbLocked(ctx: Context, locked: Boolean) {
         if (!isOwner(ctx)) return
         val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
         if (locked) dpm.addUserRestriction(admin, UserManager.DISALLOW_DEBUGGING_FEATURES)
-        else dpm.clearUserRestriction(admin, UserManager.DISALLOW_DEBUGGING_FEATURES)
+        else {
+            dpm.clearUserRestriction(admin, UserManager.DISALLOW_DEBUGGING_FEATURES)
+            // Setting the restriction turned USB debugging off; lifting it doesn't turn it back on.
+            runCatching { dpm.setGlobalSetting(admin, Settings.Global.ADB_ENABLED, "1") }
+                .onFailure { Log.w(AdminReceiver.TAG, "adb on: ${it.message}") }
+        }
     }
 
     /** Bring KioskActivity to the front, already in lock task unless setup mode is on. */
@@ -398,7 +419,10 @@ object Kiosk {
         android.provider.Settings.Secure.getInt(ctx.contentResolver, "user_setup_complete", 1) == 1
 
     fun launchHome(ctx: Context) {
-        val intent = Intent(ctx, KioskActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // The same way the Home button starts it. Named directly, Android would open a second copy
+        // in a task of its own, and unlocking one copy leaves the player locked by the other.
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            .setPackage(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching {
             if (isOwner(ctx) && !setupActive(ctx))
                 ctx.startActivity(intent, ActivityOptions.makeBasic().setLockTaskEnabled(true).toBundle())
@@ -410,6 +434,7 @@ object Kiosk {
     fun relinquish(ctx: Context) {
         if (!isOwner(ctx)) return
         val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
+        Controls.clear(ctx)
         (ALWAYS_RESTRICTIONS + CLEARED_RESTRICTIONS + INSTALL_RESTRICTIONS + UserManager.DISALLOW_DEBUGGING_FEATURES)
             .distinct().forEach { dpm.clearUserRestriction(admin, it) }
         dpm.setLockTaskFeatures(admin, 0)

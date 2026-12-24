@@ -1,0 +1,107 @@
+package com.eviandalestudios.mustache.link
+
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.util.Base64
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** Tolerant on purpose: phone and player are updated at different times. */
+val LinkJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
+
+@Serializable
+sealed interface Request {
+    /** First call after scanning the QR code. [phone] is what the player lists this phone as. */
+    @Serializable @SerialName("hello") data class Hello(val phone: String) : Request
+    @Serializable @SerialName("status") data object GetStatus : Request
+    /** [rules].rev must be the rev the phone last saw; the player answers [Reply.Conflict] otherwise. */
+    @Serializable @SerialName("rules") data class SetRules(val rules: Rules) : Request
+    /** Limits and bedtime off for [minutes] from now. 0 ends extra time. */
+    @Serializable @SerialName("time") data class GiveTime(val minutes: Int) : Request
+    @Serializable @SerialName("log") data object GetLog : Request
+    /** This phone lets go of the player. */
+    @Serializable @SerialName("unpair") data object Unpair : Request
+}
+
+@Serializable
+sealed interface Reply {
+    @Serializable @SerialName("status") data class Status(val status: PlayerStatus) : Reply
+    @Serializable @SerialName("conflict") data class Conflict(val status: PlayerStatus) : Reply
+    @Serializable @SerialName("log") data class Log(val events: List<LogEvent>) : Reply
+    @Serializable @SerialName("done") data object Done : Reply
+    @Serializable @SerialName("error") data class Error(val message: String) : Reply
+}
+
+@Serializable
+data class PlayerStatus(
+    val model: String,
+    val version: String,
+    val batteryPercent: Int,
+    val charging: Boolean,
+    val rules: Rules,
+    val apps: List<AppInfo>,
+    /** The app being used or playing right now. */
+    val inUse: String? = null,
+    /** Newest first, today included. */
+    val usage: List<DayUsage> = emptyList(),
+    val freeUntil: Long = 0,
+    val now: Long,
+    /** True while the player itself is unlocked from Maintenance, so rules don't apply. */
+    val unlocked: Boolean = false,
+    /** Why Bluetooth can't be used on this player right now, in words for the parent. null = it can. */
+    val bluetoothProblem: String? = null,
+)
+
+@Serializable
+data class AppInfo(val pkg: String, val label: String, val allowed: Boolean, val block: Block? = null)
+
+@Serializable
+data class LogEvent(val at: Long, val kind: Kind, val app: String? = null, val seconds: Long = 0, val by: String? = null) {
+    @Serializable
+    enum class Kind { USED, BLOCKED, RULES_CHANGED, TIME_GIVEN, MAINTENANCE, WRONG_PIN, PHONE_ADDED, PHONE_REMOVED, STARTED }
+}
+
+/**
+ * What the QR code on the player says. Whoever has [key] controls the player, so it is shown only there.
+ * [hosts] are IPv4 addresses. Packed as bytes, because every character makes the code harder to scan:
+ * id (8), key (32), player (4), port (2), number of hosts (1), hosts (4 each), name (the rest).
+ */
+@Serializable
+data class Pairing(val id: String, val key: String, val player: String, val name: String, val hosts: List<String>, val port: Int) {
+    fun encode(): String {
+        val out = ByteArrayOutputStream()
+        out.write(unhex(id)); out.write(unhex(key)); out.write(unhex(player))
+        out.write(port shr 8); out.write(port)
+        val some = hosts.take(MAX_HOSTS)
+        out.write(some.size)
+        for (h in some) h.split('.').forEach { out.write(it.toInt()) }
+        out.write(name.take(MAX_NAME).toByteArray())
+        return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(out.toByteArray())
+    }
+
+    companion object {
+        private const val PREFIX = "MUSTACHEOS1:"
+        private const val MAX_HOSTS = 3
+        private const val MAX_NAME = 24
+
+        fun decode(text: String): Pairing? = runCatching {
+            require(text.startsWith(PREFIX))
+            val b = ByteBuffer.wrap(Base64.getUrlDecoder().decode(text.removePrefix(PREFIX)))
+            fun take(n: Int) = ByteArray(n).also { b.get(it) }
+            val id = hex(take(8)); val key = hex(take(32)); val player = hex(take(4))
+            val port = b.short.toInt() and 0xffff
+            require(port != 0)
+            val count = b.get().toInt()
+            require(count in 0..MAX_HOSTS)
+            val hosts = List(count) { take(4).joinToString(".") { x -> (x.toInt() and 0xff).toString() } }
+            Pairing(id, key, player, String(take(b.remaining())), hosts, port)
+        }.getOrNull()
+    }
+}
+
+fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+fun unhex(s: String): ByteArray {
+    require(s.length % 2 == 0)
+    return ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+}

@@ -1,0 +1,99 @@
+# Builds Mustache OS and Mustache OS Parent Controls and tries them together: one emulator is the player,
+# one is the grown-up's phone. Throwaway keys only.
+name: Parent app
+
+on:
+  pull_request:
+    paths: ["app/**", "link/**", "parent/**", "*.gradle.kts", "gradle/**", "tools/parent-test.py", ".github/workflows/parent.yml"]
+  push:
+    branches: [main]
+    paths: ["app/**", "link/**", "parent/**", "*.gradle.kts", "gradle/**", "tools/parent-test.py", ".github/workflows/parent.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parent-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: chmod +x gradlew && ./gradlew :link:test :app:assembleDebug :parent:assembleDebug :parent:bundleRelease :test-music:assembleDebug -PtestMusic
+      - uses: actions/upload-artifact@v7
+        with:
+          name: parent-apks
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            parent/build/outputs/apk/debug/parent-debug.apk
+            tools/test-music/build/outputs/apk/debug/test-music-debug.apk
+
+  together:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - player: 28 # like the G7
+          - player: 34
+            extra: bluetooth # emulators only have Bluetooth on newer Android
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: parent-apks
+          path: apks
+      - name: Start the player and the phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          # avdmanager and the emulator don't agree on the default folder on GitHub's machines
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          PLAYER="system-images;android-${{ matrix.player }};default;x86_64"
+          PHONE="system-images;android-34;default;x86_64"
+          # Google's download server sometimes hangs up halfway
+          for try in 1 2 3; do
+            yes | "$SDK/sdkmanager" emulator platform-tools "$PLAYER" "$PHONE" > /dev/null && break
+            [ $try = 3 ] && exit 1; sleep 10
+          done
+          echo no | "$SDK/avdmanager" create avd -n player -k "$PLAYER" -d "Nexus 5"
+          echo no | "$SDK/avdmanager" create avd -n phone -k "$PHONE" -d "pixel_5"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          start() {
+            nohup "$ANDROID_HOME/emulator/emulator" -avd $1 -port $2 -no-window -no-audio -no-boot-anim \
+              -no-snapshot -memory 3072 -cores 2 -gpu swiftshader_indirect > $1.log 2>&1 &
+          }
+          start player 5554; start phone 5556
+          for s in 5554 5556; do
+            timeout 180 "$ANDROID_HOME/platform-tools/adb" -s emulator-$s wait-for-device shell \
+              'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' ||
+              { free -m; df -h .; "$ANDROID_HOME/platform-tools/adb" devices; tail -n 40 player.log phone.log; exit 1; }
+          done
+      - run: pip install opencv-python-headless zxing-cpp
+      - name: Try them together
+        run: |
+          python3 -u tools/parent-test.py emulator-5554 emulator-5556 apks/app/build/outputs/apk/debug/app-debug.apk \
+            apks/parent/build/outputs/apk/debug/parent-debug.apk \
+            apks/tools/test-music/build/outputs/apk/debug/test-music-debug.apk screenshots ${{ matrix.extra }}
+      - if: always()
+        run: |
+          mkdir -p screenshots
+          timeout 60 adb -s emulator-5554 logcat -d > screenshots/player-logcat.txt || true
+          timeout 60 adb -s emulator-5556 logcat -d > screenshots/phone-logcat.txt || true
+          cp player.log phone.log screenshots/ || true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: together-api${{ matrix.player }}
+          path: screenshots

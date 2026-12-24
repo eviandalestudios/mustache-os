@@ -123,7 +123,7 @@ try {
     $vc = [int][math]::Floor(((Get-Date).ToUniversalTime() - $epoch).TotalMinutes)
 
     Step "Building APK (versionCode $vc)"
-    & .\gradlew.bat assembleDebug "-PversionCode=$vc"
+    & .\gradlew.bat :app:assembleDebug "-PversionCode=$vc"
     if ($LASTEXITCODE -ne 0) { throw "gradle build failed" }
     $apk = "$root\app\build\outputs\apk\debug\app-debug.apk"
 
