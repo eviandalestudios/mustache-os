@@ -31,9 +31,13 @@ class ParentPhoneActivity : KioskScreen() {
         findViewById<View>(R.id.btn_done).setOnClickListener { finish() }
     }
 
+    // The screen stays on while the code shows. Left alone it would show a working code, and the
+    // list of phones with its Remove buttons, to whoever comes by.
+    override val idleCloseMs: Long get() = IDLE_CLOSE_MS
+
     override fun onStart() {
         super.onStart()
-        refresh = { offer() }
+        refresh = { stayOpen(); offer() }
         tries = 0
         offer()
     }
@@ -108,6 +112,8 @@ class ParentPhoneActivity : KioskScreen() {
     }
 
     companion object {
+        private const val IDLE_CLOSE_MS = 10 * 60_000L
+
         /** Set while this screen shows: a phone has just been added. */
         var refresh: (() -> Unit)? = null
     }

@@ -208,6 +208,12 @@ class KioskActivity : KioskScreen() {
                 append(" · ")
                 color(AMBER) { append("SETUP MODE") }
             }
+            // Whoever plugs in a PC that was allowed once can get past the lock. Fine during setup;
+            // afterwards a grown-up should see that it is still on.
+            if (owner && PinStore.hasPin(this@KioskActivity) && Kiosk.isAdbOn(this@KioskActivity)) {
+                append(" · ")
+                color(AMBER) { append("PC ON") }
+            }
         }
     }
 

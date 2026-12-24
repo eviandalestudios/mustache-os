@@ -30,6 +30,11 @@ class Prefs(ctx: Context) {
         get() = sp.getLong("setup_until", 0L)
         set(v) { sp.edit().putLong("setup_until", v).commit() }
 
+    /** Which start of the player [setupUntil] belongs to: elapsedRealtime() begins again at every start. */
+    var setupBoot: Int
+        get() = sp.getInt("setup_boot", 0)
+        set(v) { sp.edit().putInt("setup_boot", v).commit() }
+
     /** elapsedRealtime() deadline of the current Settings maintenance window; 0 = closed. */
     var maintenanceUntil: Long
         get() = sp.getLong("maint_until", 0L)
@@ -44,6 +49,11 @@ class Prefs(ctx: Context) {
     var findMyPlayer: Boolean
         get() = sp.getBoolean("find_my_player", false)
         set(v) { sp.edit().putBoolean("find_my_player", v).remove("policy_stamp").commit() }
+
+    /** "package/what" for everything a grown-up allowed an app to use (AppPermissions). */
+    var appPermissions: Set<String>
+        get() = sp.getStringSet("app_permissions", emptySet())!!.toSet()
+        set(v) { sp.edit().putStringSet("app_permissions", v).commit() }
 
     /** Device notes the parent already dismissed (their text joined); the popup shows again if they change. */
     var deviceNotesSeen: String?

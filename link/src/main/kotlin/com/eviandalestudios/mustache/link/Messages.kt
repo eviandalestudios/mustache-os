@@ -7,8 +7,28 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Tolerant on purpose: phone and player are updated at different times. */
-val LinkJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
+/**
+ * Tolerant on purpose: phone and player are updated at different times. A value this side doesn't
+ * know yet (a new reason for a block, say) reads as "not given" where the field allows that.
+ */
+val LinkJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false; coerceInputValues = true }
+
+/**
+ * What a grown-up can let an app use, and what to call it. Off for every app until they do.
+ * Plain words on the wire, not an enum: a side that doesn't know one yet just leaves it out.
+ */
+val APP_PERMISSIONS: Map<String, String> = linkedMapOf(
+    "microphone" to "Microphone",
+    "camera" to "Camera",
+    "files" to "Photos, music and files",
+    "nearby" to "Finding nearby devices",
+    "location" to "Location",
+    "contacts" to "Contacts",
+    "calendar" to "Calendar",
+    "phone" to "Phone calls",
+    "messages" to "Text messages",
+    "body" to "Movement and body sensors",
+)
 
 @Serializable
 sealed interface Request {
@@ -22,6 +42,10 @@ sealed interface Request {
     /** Loudest volume in percent, 100 = no limit. Only for players that send [PlayerStatus.volumeLimit].
      *  Not in [Rules]: an older app that doesn't know it would erase it with its next change. */
     @Serializable @SerialName("volume") data class SetVolumeLimit(val percent: Int) : Request
+    /** Everything [pkg] may use from [APP_PERMISSIONS]. Only for players that send [AppInfo.asks]. */
+    @Serializable @SerialName("permissions") data class SetAppPermissions(val pkg: String, val may: List<String>) : Request
+    /** Put the player's clock in this time zone ("America/Chicago"). Only for players that send [PlayerStatus.zone]. */
+    @Serializable @SerialName("zone") data class SetTimeZone(val zone: String) : Request
     @Serializable @SerialName("log") data object GetLog : Request
     /** This phone lets go of the player. */
     @Serializable @SerialName("unpair") data object Unpair : Request
@@ -56,10 +80,18 @@ data class PlayerStatus(
     val bluetoothProblem: String? = null,
     /** Loudest volume in percent, 100 = no limit. null = this player's Mustache OS is too old for it. */
     val volumeLimit: Int? = null,
+    /** The time zone of the player's clock, which bedtime and the daily limit go by. null = too old to say. */
+    val zone: String? = null,
 )
 
 @Serializable
-data class AppInfo(val pkg: String, val label: String, val allowed: Boolean, val block: Block? = null)
+data class AppInfo(
+    val pkg: String, val label: String, val allowed: Boolean, val block: Block? = null,
+    /** What this app would like to use, from [APP_PERMISSIONS]. null = not on the home screen, or the player is too old. */
+    val asks: List<String>? = null,
+    /** What a grown-up let it use. */
+    val may: List<String>? = null,
+)
 
 @Serializable
 data class LogEvent(val at: Long, val kind: Kind, val app: String? = null, val seconds: Long = 0, val by: String? = null) {

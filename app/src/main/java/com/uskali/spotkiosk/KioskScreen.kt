@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ScrollView
@@ -46,6 +48,32 @@ abstract class KioskScreen : AppCompatActivity() {
             if (v.paddingLeft != side) v.post { v.setPadding(side, 0, side, 0) }
         }
     }
+
+    /**
+     * Screens behind the PIN close by themselves when nobody has touched them for this long, so a
+     * player that was put down open doesn't stay open. 0 = never (the home screen).
+     */
+    protected open val idleCloseMs: Long get() = 0L
+
+    /** Nobody touched the screen for [idleCloseMs]. */
+    protected open fun onIdle() = finish()
+
+    private val idleHandler = Handler(Looper.getMainLooper())
+    private val idle = Runnable { if (showing && !isFinishing && !isDestroyed) onIdle() }
+    private var showing = false
+
+    /** Starts the wait again: someone is here. */
+    protected fun stayOpen() {
+        idleHandler.removeCallbacks(idle)
+        if (showing && idleCloseMs > 0) idleHandler.postDelayed(idle, idleCloseMs)
+    }
+
+    override fun onResume() { super.onResume(); showing = true; stayOpen() }
+    override fun onPause() { super.onPause(); showing = false; idleHandler.removeCallbacks(idle) }
+    override fun onUserInteraction() { super.onUserInteraction(); stayOpen() }
+
+    /** A question or list on top takes the touches; its coming and going counts as someone being here. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); stayOpen() }
 
     /** Width for the PIN and password cards: most of a small screen, not of a wide one. */
     val cardWidth: Int get() = minOf(

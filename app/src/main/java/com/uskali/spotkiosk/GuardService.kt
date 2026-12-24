@@ -155,7 +155,9 @@ class GuardService : Service() {
         val link = needsLink(applicationContext)
         if (link && !linked) openLink() else if (!link && linked) closeLink()
         if (!link) return // only here for the volume
-        val next = Controls.tick(applicationContext)
+        // Whatever goes wrong in there, this service must not take the whole app down with it, over and over.
+        val next = runCatching { Controls.tick(applicationContext) }
+            .onFailure { Log.e(AdminReceiver.TAG, "tick", it) }.getOrDefault(TICK_MS)
         if (Controls.isPairing || Controls.rules(applicationContext).bluetooth) bluetooth?.start() else bluetooth?.stop()
         val screenOn = getSystemService(PowerManager::class.java).isInteractive
         // Close to a limit, look again right when it is reached.
@@ -224,6 +226,6 @@ class GuardReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         GuardService.sync(context)
         GuardService.poke()
-        Controls.tick(context.applicationContext)
+        runCatching { Controls.tick(context.applicationContext) }.onFailure { Log.e(AdminReceiver.TAG, "tick", it) }
     }
 }
