@@ -4,7 +4,11 @@ import android.app.KeyguardManager
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.res.Configuration
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -116,15 +120,27 @@ class MainActivity : ComponentActivity() {
      * What opens the player up asks for this phone's own screen lock (fingerprint, face or PIN)
      * first: the phone may be unlocked in a child's hands. No screen lock, no opening up.
      */
-    @Suppress("DEPRECATION") // its replacement needs another library, and shows the same screen
     private fun prove(why: String, then: () -> Unit) {
-        val ask = getSystemService(KeyguardManager::class.java).createConfirmDeviceCredentialIntent("Is it you?", why)
-        if (ask == null) {
+        val lock = getSystemService(KeyguardManager::class.java)
+        if (!lock.isDeviceSecure) {
             model.message = "Give this phone a screen lock first, in Android's settings. Otherwise any child who picks it up could do this."
             return
         }
-        afterProof = then
-        askProof.launch(ask)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            afterProof = then
+            @Suppress("DEPRECATION") // the way for Android 10 and older
+            askProof.launch(lock.createConfirmDeviceCredentialIntent("Is it you?", why) ?: return)
+            return
+        }
+        // Not the way above: asked twice in a short time, newer Android can close that question before it shows.
+        BiometricPrompt.Builder(this).setTitle("Is it you?").setDescription(why)
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+            .build().authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = then()
+                override fun onAuthenticationError(code: Int, text: CharSequence) {
+                    if (code != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED) model.message = "Nothing changed: $text"
+                }
+            })
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); testPairing(intent) }
