@@ -120,12 +120,16 @@ object AppPermissions {
             val shared = info.sharedUserId != null
             val wanted = if (!ours) emptySet() else ALWAYS + builtIn(ctx, pkg) +
                 GROUPS.filter { "$pkg/${it.key}" in ticked }.values.flatten()
-            for (permission in info.requestedPermissions.orEmpty()) {
-                if (!isDangerous(pm, permission)) continue
+            val asked = info.requestedPermissions.orEmpty().filter { isDangerous(pm, it) }
+            // Taking away first, giving second. From Android 10 a no to one permission is also a no
+            // to those Android derives from it (writing files takes reading files with it), so a
+            // yes has to come after it to stand.
+            for (giving in listOf(false, true)) for (permission in asked) {
+                if ((permission in wanted) != giving) continue
                 runCatching {
                     val now = dpm.getPermissionGrantState(admin, pkg, permission)
                     val to = when {
-                        permission in wanted -> DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+                        giving -> DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
                         shared -> now
                         ours -> DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED
                         // Not on the home screen, but handed this without anyone asking by Mustache OS 0.4.0 or older.
