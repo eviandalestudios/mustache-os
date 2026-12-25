@@ -432,7 +432,9 @@ tap(PHONE, "^Activity$", scroll=True); time.sleep(2); shot(PHONE, "18-dark-activ
 
 # ---- Another main app, and a restart, from the phone ----
 tap(PHONE, "^Maintenance$", scroll=True); tap(PHONE, "^Choose$", scroll=True); time.sleep(2)
-find(PHONE, "^Test music$", scroll=True); time.sleep(2)  # the list has to come to rest, or the tap misses
+for _ in range(3):  # to the very end: a tap on a row that is half out of sight misses
+    sh(PHONE, "input", "swipe", "500", "1300", "500", "900", "300")
+time.sleep(2); shot(PHONE, "26-main-app")
 tap(PHONE, "^Test music$", last=True); find(PHONE, "^Test music. The big button opens it"); print("ok: another main app from the phone")
 to_home(); boot = lambda: sh(PLAYER, "cat", "/proc/sys/kernel/random/boot_id").strip()
 first = boot(); tap(PHONE, "^Maintenance$", scroll=True)

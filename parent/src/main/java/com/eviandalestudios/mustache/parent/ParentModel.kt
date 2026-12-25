@@ -106,7 +106,11 @@ class ParentModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             oneAtATime.withLock {
                 try {
-                    val reply = link.call(p.pairing, Request.GetWifi, p.rules.bluetooth).first
+                    // Wi-Fi that was off needs more time to find something than the player may take for one answer.
+                    var reply = link.call(p.pairing, Request.GetWifi, p.rules.bluetooth).first
+                    var more = 2
+                    while (more-- > 0 && (reply as? Reply.Wifi)?.networks?.isEmpty() == true)
+                        reply = link.call(p.pairing, Request.GetWifi, p.rules.bluetooth).first
                     if (selected != p.pairing.id) return@withLock
                     if (reply is Reply.Refused) message = reply.message
                     wifi = (reply as? Reply.Wifi)?.networks ?: emptyList()
