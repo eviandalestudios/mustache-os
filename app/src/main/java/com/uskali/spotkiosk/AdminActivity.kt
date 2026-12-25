@@ -107,7 +107,7 @@ class AdminActivity : KioskScreen() {
                 refresh()
             } else confirm(
                 "Turn off PC connection?",
-                "USB debugging will be blocked until you turn it on here again. That's safer: a PC that was allowed once can get past the lock. Keep your PIN written down. Without it the only way back in is a factory reset.",
+                "USB debugging will be blocked until you turn it on here again. That's safer: a PC that was allowed once can get past the lock. Keep your PIN written down. Without it, and without a parent phone, the only way back in is a factory reset.",
                 "Turn off"
             ) {
                 Kiosk.setAdbLocked(this, true)

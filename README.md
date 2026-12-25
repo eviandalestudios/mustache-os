@@ -39,11 +39,14 @@ Two modes, toggled from Maintenance:
 - see what was used and when (the player keeps 14 days)
 - set a volume limit
 - decide per app what it may use: microphone, camera, files, location and so on (all off to begin with)
+- do Maintenance from the phone (see below)
 - see when the player's clock is in another time zone than the phone, and put it right (bedtime and the daily limit go by the player's clock)
 
 **Pair:** on the player, Maintenance > **Parent phone** shows a code. In Mustache OS Parent Controls tap **Scan the code**. The code works for one phone, only while that screen is open. Anyone who scans it controls the player.
 
 **How they talk:** directly, over the home Wi-Fi. Bluetooth is a switch in the app (This player > Bluetooth), for when there is no shared Wi-Fi. There is no server and no account. Everything is encrypted with a key that is only in the code on the player's screen, and the rules and the log stay on the two devices.
+
+**Maintenance from the phone:** update Mustache OS, restart the player, install apps, unlock it for 10 minutes, turn the PC connection on or off, set a new PIN, join a Wi-Fi network, choose the main app, the home screen and the light look, and turn Find my player on or off. It goes the same way as everything else: over the home Wi-Fi, or Bluetooth if that switch was on already. Installing apps, unlocking, the PC connection and a new PIN ask for the phone's own fingerprint or PIN first, and a phone without a screen lock can't do them. These are never kept for later: if the player can't be reached, nothing happens. Android's own settings, connecting another phone and uninstalling Mustache OS stay on the player.
 
 **When the player is out of reach** it keeps following its rules by itself, also after a restart. Changes wait on the phone until the app next reaches the player. The phone only talks to the player while the app is open.
 
@@ -102,7 +105,7 @@ Mustache OS checks for both on the player. If it applies, the grown-ups Maintena
 
 ## Battery
 
-Cheap players have small batteries (the G7: 2000 mAh). Mustache OS keeps its own share near zero: no wake locks, and no background service unless a parent phone is paired or a volume limit is set (then a small one counts time, answers the phone and watches the volume). What it does to stretch the battery:
+Cheap players have small batteries (the G7: 2000 mAh). Mustache OS keeps its own share near zero: no wake locks (except while an update downloads), and no background service unless a parent phone is paired or a volume limit is set (then a small one counts time, answers the phone and watches the volume). What it does to stretch the battery:
 
 - Screen off after 1 minute (music keeps playing). Stays on while charging.
 - Auto-brightness on players that have a light sensor.

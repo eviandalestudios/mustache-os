@@ -74,7 +74,10 @@ class KioskActivity : KioskScreen() {
         // Landing back on the launcher closes any Settings maintenance window, and takes
         // Settings off the lock-task allow-list again (after a Bluetooth pairing popup; this also
         // finishes a lingering Settings task).
-        SettingsAccess.endWindow(this)
+        // Unless a grown-up's phone has just opened it: then this screen is how it unlocks.
+        val opening = KioskActivity.opening.takeIf { SettingsAccess.isWindowOpen(this) || Kiosk.setupActive(this) }
+        KioskActivity.opening = null
+        if (opening == null) SettingsAccess.endWindow(this)
         Kiosk.setSettingsAllowed(this, false)
         closeOtherCopies()
         // First run (no policy stamp yet): the lock-task allow-list isn't set, so startLockTask()
@@ -90,8 +93,9 @@ class KioskActivity : KioskScreen() {
             Kiosk.applyPolicy(this)
         }
         GuardService.sync(this)
-        Controls.onChange = { render() }
-        if (prefs.mode == Prefs.Mode.PASSTHROUGH && Kiosk.isSpotifyInstalled(this) &&
+        Controls.onChange = { if (outdatedLook) recreate() else render() }
+        if (opening != null) unlockNow(opening, tries = 20)
+        else if (prefs.mode == Prefs.Mode.PASSTHROUGH && Kiosk.isSpotifyInstalled(this) &&
             Controls.block(this, prefs.targetPackage) == null && shouldBounce()) {
             launchSpotify()
         }
@@ -292,6 +296,20 @@ class KioskActivity : KioskScreen() {
         window.decorView.post { if (!SettingsAccess.isLocked(this)) runCatching { startLockTask() } }
     }
 
+    /** Unlocking takes a moment, and Android drops what is started before it's done. */
+    private fun unlockNow(what: Opening, tries: Int) {
+        if (isFinishing || isDestroyed) return
+        if (Kiosk.isOwner(this) && SettingsAccess.isLocked(this)) {
+            runCatching { stopLockTask() }
+            if (tries > 0) { window.decorView.postDelayed({ unlockNow(what, tries - 1) }, 50); return }
+        }
+        render()
+        if (what != Opening.PLAY_STORE) return
+        val store = packageManager.getLaunchIntentForPackage(Kiosk.PLAY_STORE) ?: return
+        runCatching { startActivity(store) }
+            .onFailure { android.util.Log.w(AdminReceiver.TAG, "open the Play Store: ${it.message}") }
+    }
+
     private fun launchSpotify() {
         val i = Kiosk.spotifyLaunchIntent(this)
         if (i == null) {
@@ -318,7 +336,21 @@ class KioskActivity : KioskScreen() {
         pins.unlock("Maintenance") { startActivity(Intent(this, AdminActivity::class.java)) }
     }
 
+    enum class Opening { UNLOCKED, PLAY_STORE }
+
     companion object {
+        /** Asked for from the parent's phone; good for the next time this screen shows. Main thread. */
+        private var opening: Opening? = null
+
+        /**
+         * Only a screen can leave the lock, so this one comes to the front and does it. Call after
+         * the unlocked 10 minutes or installing were turned on; they say how long it lasts.
+         */
+        fun openUp(ctx: Context, what: Opening) {
+            opening = what
+            Kiosk.launchHome(ctx, locked = false)
+        }
+
         private var lastBounce = 0L
         private val bounces = ArrayDeque<Long>()
         private var parked = false

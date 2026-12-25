@@ -89,8 +89,8 @@ def until(what, check, timeout=40):
     raise AssertionError("never happened: " + what)
 
 
-def pin():
-    for d in "123456":
+def pin(digits="123456"):
+    for d in digits:
         tap(PLAYER, rid="key_" + d)
     time.sleep(1.5)
 
@@ -160,6 +160,16 @@ def to_home():
             break
         sh(PHONE, "input", "keyevent", "BACK"); time.sleep(1)
     sh(PHONE, "input", "swipe", "300", "500", "300", "1100", "200")
+
+
+def locked():
+    return "mLockTaskModeState=LOCKED" in sh(PLAYER, "dumpsys", "activity", "activities")
+
+
+def prove():
+    """This phone's own screen lock, asked for before something that opens the player up."""
+    find(PHONE, "Is it you|To (unlock|open|set|let)"); time.sleep(1); shot(PHONE, "19-is-it-you")
+    sh(PHONE, "input", "text", "1234"); sh(PHONE, "input", "keyevent", "ENTER"); time.sleep(2)
 
 
 # ---- Set up both ----
@@ -335,6 +345,55 @@ find(PHONE, "stopped: (bedtime|paused)", scroll=True); shot(PHONE, "10-activity"
 print("ok: activity log")
 to_home()
 
+# ---- Maintenance from the phone ----
+awake(PLAYER); sh(PLAYER, "input", "keyevent", "HOME"); find(PLAYER, rid="status")
+until("the player is locked", locked)
+tap(PHONE, "^Maintenance$", scroll=True); time.sleep(1); shot(PHONE, "18-maintenance")
+tap(PHONE, "^Check for an update$")
+find(PHONE, "This is the latest version|Couldn't check|is ready"); print("ok: the phone starts a check for updates")
+# A phone without a screen lock can't open the player up.
+tap(PHONE, "^Unlock the player$", scroll=True, last=True)
+find(PHONE, "Give this phone a screen lock first"); time.sleep(2)
+assert locked(), "unlocked from a phone that has no screen lock"
+print(sh(PHONE, "locksettings", "set-pin", "1234")); time.sleep(8)
+tap(PHONE, "^Unlock the player$", scroll=True, last=True); prove()
+until("the phone unlocks the player", lambda: not locked())
+find(PHONE, "Unlocked for"); shot(PHONE, "20-unlocked"); shot(PLAYER, "20-unlocked")
+sh(PLAYER, "input", "keyevent", "HOME")
+until("Home locks it again", locked)
+find(PHONE, "or until someone presses Home. For sign-ins", timeout=30)
+tap(PHONE, "^Unlock the player$", last=True); prove(); until("unlocked once more", lambda: not locked())
+find(PHONE, "Unlocked for"); tap(PHONE, "^Unlock the player$", last=True); until("the phone locks it", locked)
+# These emulators have no Play Store to open, but the rest of installing is the same.
+tap(PHONE, "^Install apps$", last=True); prove()
+until("the phone turns installing on", lambda: "SETUP MODE" in " ".join(said(n) for n in nodes(PLAYER)) and not locked())
+find(PHONE, "On for (29|30) more min"); tap(PHONE, "^Install apps$", last=True)
+until("and off, which locks the player", locked)
+tap(PHONE, "^New PIN$", scroll=True); prove()
+find(PHONE, "The old PIN stops working")
+edit = next(n for n in nodes(PHONE) if n.get("class") == "android.widget.EditText")
+x1, y1, x2, y2 = map(int, re.findall(r"\d+", edit.get("bounds")))
+sh(PHONE, "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(1)
+sh(PHONE, "input", "text", "246802"); time.sleep(1); shot(PHONE, "21-new-pin"); tap(PHONE, "^Set PIN$")
+find(PHONE, "The new PIN works now")
+n = find(PLAYER, rid="status"); x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+sh(PLAYER, "input", "swipe", *[str(v) for v in ((x1 + x2) // 2, (y1 + y2) // 2) * 2], "1200")
+find(PLAYER, "Maintenance", rid="pin_title"); pin("246802"); find(PLAYER, "^(Done|Got it)$"); print("ok: the new PIN opens Maintenance")
+sh(PLAYER, "input", "keyevent", "HOME"); find(PLAYER, rid="status")
+sh(PHONE, "locksettings", "clear", "--old", "1234")
+tap(PHONE, "^Networks$", scroll=True); find(PHONE, "^(AndroidWifi|The player sees no networks.*)$"); shot(PHONE, "22-wifi")
+find(PHONE, "^AndroidWifi$", timeout=5); print("ok: the phone sees the networks around the player")
+tap(PHONE, "^Cancel$")
+def player_color():
+    b, g, r = cv2.imread(shot(PLAYER, "23-look"))[700, 5]
+    return int(r) + int(g) + int(b)
+dark = player_color()
+tap(PHONE, "^Light look$", scroll=True, last=True)
+until("the phone makes the player light", lambda: player_color() > dark + 300)
+shot(PHONE, "23-home-screen"); find(PHONE, "^Light look$"); time.sleep(3); tap(PHONE, "^Light look$", last=True)
+until("and dark again", lambda: player_color() == dark)
+to_home(); tap(PHONE, "^Activity$", scroll=True); find(PHONE, "^New PIN set from", scroll=True); shot(PHONE, "24-log"); to_home()
+
 # ---- Bluetooth instead of Wi-Fi ----
 if BLUETOOTH:
     sh(PLAYER, "svc", "bluetooth", "enable"); sh(PHONE, "svc", "bluetooth", "enable")
@@ -348,6 +407,13 @@ if BLUETOOTH:
     until("pause over Bluetooth", lambda: suspended(MUSIC), 60)
     tap(PHONE, "Let it play again")
     until("and play again", lambda: not suspended(MUSIC), 60)
+    tap(PHONE, "^Maintenance$", scroll=True); tap(PHONE, "^Networks$", scroll=True)
+    # The player's Wi-Fi was switched off above; asking for its networks turns it on.
+    find(PHONE, "^AndroidWifi$", timeout=60); shot(PHONE, "25-wifi-over-bluetooth"); time.sleep(3)
+    joined = lambda: bool(re.search(r"inet ", sh(PLAYER, "ip", "-4", "addr", "show", "wlan0")))
+    if any("Saved" in said(n) or "Open" in said(n) for n in nodes(PHONE)): tap(PHONE, "^AndroidWifi$")
+    else: tap(PHONE, "^Cancel$")
+    until("the phone puts the player on a Wi-Fi network over Bluetooth", joined, 90); to_home()
     online(True)
 
 # ---- Dark, like the phone ----
@@ -363,6 +429,18 @@ tap(PHONE, "^Time limits and bedtime$", scroll=True); tap(PHONE, "^Monday to Fri
 tap(PHONE, "^Cancel$"); time.sleep(1); shot(PHONE, "16-dark-time")
 tap(PHONE, "^Starts$", scroll=True); time.sleep(1); shot(PHONE, "17-dark-clock"); sh(PHONE, "input", "keyevent", "BACK"); to_home()
 tap(PHONE, "^Activity$", scroll=True); time.sleep(2); shot(PHONE, "18-dark-activity"); to_home()
+
+# ---- Another main app, and a restart, from the phone ----
+tap(PHONE, "^Maintenance$", scroll=True); tap(PHONE, "^Choose$", scroll=True)
+tap(PHONE, "^Test music$", last=True); find(PHONE, "^Test music. The big button opens it"); print("ok: another main app from the phone")
+to_home(); boot = lambda: sh(PLAYER, "cat", "/proc/sys/kernel/random/boot_id").strip()
+first = boot(); tap(PHONE, "^Maintenance$", scroll=True)
+tap(PHONE, "^Restart$"); find(PHONE, "comes back locked"); tap(PHONE, "^Restart$", last=True)
+time.sleep(10); adb(PLAYER, "wait-for-device"); until("the phone restarts the player", booted, 240)
+assert boot() != first, "it never restarted"
+find(PLAYER, rid="status", timeout=120); until("it comes back locked", locked, 60)
+until("the guard comes back", guard_running, 60); forward()
+to_home(); find(PHONE, "Extra time"); find(PHONE, "^(Not in use|Using .*|Bedtime)$", timeout=60)
 
 # ---- Remove ----
 tap(PHONE, "^This player$", scroll=True); tap(PHONE, "Remove this player", scroll=True); tap(PHONE, "^Remove$")

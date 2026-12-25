@@ -1,5 +1,6 @@
 package com.eviandalestudios.mustache.parent
 
+import android.app.KeyguardManager
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.res.Configuration
@@ -74,7 +75,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class Page(val title: String) { HOME(""), APPS("Apps"), TIME("Time"), ACTIVITY("Activity"), PLAYER("This player") }
+private enum class Page(val title: String) { HOME(""), APPS("Apps"), TIME("Time"), ACTIVITY("Activity"), MAINTENANCE("Maintenance"), PLAYER("This player") }
 
 class MainActivity : ComponentActivity() {
     private val model: ParentModel by viewModels()
@@ -90,7 +91,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { model.poll(); delay(5_000) } }
         }
-        setContent { ParentTheme { App(model, ::scan, ::withBluetooth) } }
+        setContent { ParentTheme { App(model, ::scan, ::withBluetooth, ::prove) } }
     }
 
     private var afterAsking: (() -> Unit)? = null
@@ -103,6 +104,27 @@ class MainActivity : ComponentActivity() {
     private fun withBluetooth(then: () -> Unit) {
         if (model.bluetoothAllowed) then()
         else { afterAsking = then; askBluetooth.launch(BluetoothPhone.PERMISSIONS.toTypedArray()) }
+    }
+
+    private var afterProof: (() -> Unit)? = null
+    private val askProof = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (it.resultCode == RESULT_OK) afterProof?.invoke()
+        afterProof = null
+    }
+
+    /**
+     * What opens the player up asks for this phone's own screen lock (fingerprint, face or PIN)
+     * first: the phone may be unlocked in a child's hands. No screen lock, no opening up.
+     */
+    @Suppress("DEPRECATION") // its replacement needs another library, and shows the same screen
+    private fun prove(why: String, then: () -> Unit) {
+        val ask = getSystemService(KeyguardManager::class.java).createConfirmDeviceCredentialIntent("Is it you?", why)
+        if (ask == null) {
+            model.message = "Give this phone a screen lock first, in Android's settings. Otherwise any child who picks it up could do this."
+            return
+        }
+        afterProof = then
+        askProof.launch(ask)
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); testPairing(intent) }
@@ -128,7 +150,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun App(m: ParentModel, scan: () -> Unit, withBluetooth: (() -> Unit) -> Unit) {
+private fun App(m: ParentModel, scan: () -> Unit, withBluetooth: (() -> Unit) -> Unit, prove: Prove) {
     var page by rememberSaveable { mutableStateOf(Page.HOME) }
     val player = m.player
     if (player == null && page != Page.HOME) page = Page.HOME
@@ -150,6 +172,7 @@ private fun App(m: ParentModel, scan: () -> Unit, withBluetooth: (() -> Unit) ->
                         Page.APPS -> Apps(m, player)
                         Page.TIME -> Time(m, player)
                         Page.ACTIVITY -> Activity(m, player)
+                        Page.MAINTENANCE -> MaintenancePage(m, player, prove)
                         Page.PLAYER -> ThisPlayer(m, player, scan, withBluetooth)
                     }
                 }
@@ -246,12 +269,13 @@ private fun Home(m: ParentModel, p: Player, scan: () -> Unit, go: (Page) -> Unit
     }
     Section("More") {
         Line("Activity", "What was used, and when", { go(Page.ACTIVITY) }) { Arrow() }
+        Line("Maintenance", "Update, restart, Wi-Fi, installing apps", { go(Page.MAINTENANCE) }) { Arrow() }
         Line("This player", "Name, volume limit, version, remove", { go(Page.PLAYER) }) { Arrow() }
         Line("Add another player", onClick = scan) { Arrow() }
     }
 }
 
-@Composable private fun Arrow() = Text("→", color = LakeText, style = MaterialTheme.typography.titleMedium)
+@Composable fun Arrow() = Text("→", color = LakeText, style = MaterialTheme.typography.titleMedium)
 
 @Composable
 private fun Bar(part: Float, modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(10.dp).background(Wash)) {
@@ -262,7 +286,7 @@ private fun Bar(part: Float, modifier: Modifier = Modifier) = Box(modifier.fillM
 private fun Apps(m: ParentModel, p: Player) {
     var limitFor by remember { mutableStateOf<String?>(null) }
     var permissionsFor by remember { mutableStateOf<String?>(null) }
-    Small("Apps installed on the player. To install a new one, use Maintenance on the player itself.", Modifier.padding(top = 16.dp, bottom = 8.dp))
+    Small("Apps installed on the player. To install a new one, go to Maintenance and turn on Install apps.", Modifier.padding(top = 16.dp, bottom = 8.dp))
     for (app in p.status?.apps.orEmpty()) {
         val on = isAllowed(p, app.pkg, app.allowed)
         val limit = p.rules.apps[app.pkg]?.limitMin
@@ -374,7 +398,7 @@ private fun LimitDialog(title: String, now: Int?, close: () -> Unit, set: (Int?)
     ChoiceDialog(title, listOf(null, 15, 30, 45, 60, 90, 120, 180, 240), now, { min -> min?.let { minutes(it.toLong()) } ?: "No limit" }, close, set)
 
 @Composable
-private fun <T> ChoiceDialog(title: String, choices: List<T>, now: T?, name: (T) -> String, close: () -> Unit, set: (T) -> Unit) = AlertDialog(
+fun <T> ChoiceDialog(title: String, choices: List<T>, now: T?, name: (T) -> String, close: () -> Unit, set: (T) -> Unit) = AlertDialog(
     onDismissRequest = close, containerColor = Card, shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
     title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
     text = {
@@ -509,7 +533,19 @@ private fun what(e: LogEvent, names: Map<String, String>): String {
         }
         LogEvent.Kind.RULES_CHANGED -> "Rules changed from ${e.by}"
         LogEvent.Kind.TIME_GIVEN -> if (e.seconds == 0L) "Extra time ended from ${e.by}" else "${minutes(e.seconds / 60)} extra from ${e.by}"
-        LogEvent.Kind.MAINTENANCE -> "Maintenance opened with the PIN"
+        LogEvent.Kind.MAINTENANCE -> if (e.by == null) "Maintenance opened with the PIN" else when (e.what) {
+            "unlock" -> "Unlocked"
+            "lock" -> "Locked again"
+            "installs-on" -> "Installing apps turned on"
+            "installs-off" -> "Installing apps turned off"
+            "pc-on" -> "PC connection turned on"
+            "pc-off" -> "PC connection turned off"
+            "restart" -> "Restarted"
+            "update" -> "Mustache OS update started"
+            "pin" -> "New PIN set"
+            "wifi" -> "Wi-Fi network chosen"
+            else -> "Maintenance"
+        } + " from ${e.by}"
         LogEvent.Kind.WRONG_PIN -> "Wrong PIN"
         LogEvent.Kind.PHONE_ADDED -> "${e.by} connected"
         LogEvent.Kind.PHONE_REMOVED -> "${e.by} removed"

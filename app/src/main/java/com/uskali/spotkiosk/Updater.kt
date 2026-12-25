@@ -8,6 +8,7 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import java.io.File
 import java.io.IOException
@@ -39,8 +40,8 @@ object Updater {
     // Not Kiosk.executor: a slow download there would hold up locking the player.
     private val worker = Executors.newSingleThreadExecutor()
 
-    /** Main thread only. Outlives AdminActivity, which finishes itself when the screen goes off. */
-    var state: State = State.Idle
+    /** Set on the main thread only. Outlives AdminActivity, which finishes itself when the screen goes off. */
+    @Volatile var state: State = State.Idle
         private set
     /** Told (on the main thread) about every change of [state]. */
     var listener: ((State) -> Unit)? = null
@@ -64,6 +65,9 @@ object Updater {
         publish(State.Downloading(0))
         run("The download stopped. Check the Wi-Fi and try again.") {
             val apk = File(app.cacheDir, "update.apk")
+            // Started from a phone, the player's screen may be off: don't let it doze off halfway.
+            val awake = app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MustacheOS:update")
+            awake.acquire(10 * 60_000L)
             try {
                 download(release, apk)
                 val info = app.packageManager.getPackageArchiveInfo(apk.path, 0)
@@ -72,6 +76,7 @@ object Updater {
                 commit(app, apk)
             } finally {
                 apk.delete()
+                if (awake.isHeld) awake.release()
             }
         }
     }

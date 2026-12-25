@@ -112,7 +112,7 @@ On the G7: Maintenance > **Allow PC connection** (turn it OFF). Confirm. (adb st
 
 ## 11. Recovery
 
-- **Forgot the PIN:** there is no way around it, with or without a PC. (`adb shell pm clear` does not reset it: Android refuses to clear the data of the app that is in charge of the device.) The way back is recovery mode (step 8) and a factory reset. FRP will ask for the Google account that was on the device. Then start again from step 2. So keep the PIN written down next to the recovery key combo.
+- **Forgot the PIN:** with a paired parent phone, set a new one in Mustache OS Parent Controls: Maintenance > **New PIN**. Without one there is no way around it, with or without a PC. (`adb shell pm clear` does not reset it: Android refuses to clear the data of the app that is in charge of the device.) The way back is recovery mode (step 8) and a factory reset. FRP will ask for the Google account that was on the device. Then start again from step 2. So keep the PIN written down next to the recovery key combo.
 - **Un-provision on purpose:** Maintenance > **Uninstall Mustache OS**.
 - **Nav bar back:** `& $adb shell wm overscan reset`.
 - **"Signature mismatch" / `INSTALL_FAILED_UPDATE_INCOMPATIBLE`** on MustacheOS: wrong keystore. A device-owner app cannot be uninstalled, so the fix on the G7 is a factory reset.

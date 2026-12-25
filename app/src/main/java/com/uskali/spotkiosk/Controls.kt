@@ -324,8 +324,8 @@ object Controls {
     private fun logFile(ctx: Context) = File(ctx.filesDir, "activity.jsonl")
 
     /** Only kept while a parent phone is paired: nobody else can read it. */
-    fun log(ctx: Context, kind: LogEvent.Kind, by: String? = null) = synchronized(lock) {
-        if (phones(ctx).isNotEmpty()) write(ctx, LogEvent(System.currentTimeMillis(), kind, by = by))
+    fun log(ctx: Context, kind: LogEvent.Kind, by: String? = null, what: String? = null) = synchronized(lock) {
+        if (phones(ctx).isNotEmpty()) write(ctx, LogEvent(System.currentTimeMillis(), kind, by = by, what = what))
     }
 
     private fun write(ctx: Context, e: LogEvent) {
@@ -385,8 +385,13 @@ object Controls {
 
     // ---- Answering the phone ----
 
-    fun handle(ctx: Context, id: String, request: Request, bluetooth: Boolean = false): Reply =
-        synchronized(lock) { answer(ctx, id, request, bluetooth) }
+    fun handle(ctx: Context, id: String, request: Request, bluetooth: Boolean = false): Reply {
+        // Maintenance waits for the main thread, which may be waiting for our lock: so without the lock.
+        phones(ctx).find { it.id == id }?.let { phone ->
+            RemoteMaintenance.answer(ctx, phone.name, request)?.let { return it }
+        }
+        return synchronized(lock) { answer(ctx, id, request, bluetooth) }
+    }
 
     private fun answer(ctx: Context, id: String, request: Request, bluetooth: Boolean): Reply {
         if (request is Request.Hello) {
@@ -439,14 +444,18 @@ object Controls {
             }
             Request.GetLog -> Reply.Log(readLog(ctx))
             Request.Unpair -> { removePhone(ctx, id); Reply.Done }
+            else -> Reply.Error("Unknown request") // the rest is RemoteMaintenance's
         }
     }
 
-    private fun applied(ctx: Context): Reply {
+    private fun applied(ctx: Context): Reply = Reply.Status(afterChange(ctx))
+
+    /** Applies the rules to what has just changed, and says how things are now. */
+    fun afterChange(ctx: Context): PlayerStatus = synchronized(lock) {
         tick(ctx)
         GuardService.poke() // new alarm times
         changed()
-        return Reply.Status(status(ctx))
+        status(ctx)
     }
 
     /** Ways out of the kiosk. A phone can't allow these, whatever it sends. */
@@ -482,6 +491,7 @@ object Controls {
             bluetoothProblem = BluetoothLink.problem(ctx),
             volumeLimit = VolumeLimit.percent(ctx),
             zone = ZoneId.systemDefault().id,
+            maintenance = RemoteMaintenance.state(ctx),
         )
     }
 }
