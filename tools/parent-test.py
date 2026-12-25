@@ -431,7 +431,8 @@ tap(PHONE, "^Starts$", scroll=True); time.sleep(1); shot(PHONE, "17-dark-clock")
 tap(PHONE, "^Activity$", scroll=True); time.sleep(2); shot(PHONE, "18-dark-activity"); to_home()
 
 # ---- Another main app, and a restart, from the phone ----
-tap(PHONE, "^Maintenance$", scroll=True); tap(PHONE, "^Choose$", scroll=True)
+tap(PHONE, "^Maintenance$", scroll=True); tap(PHONE, "^Choose$", scroll=True); time.sleep(2)
+find(PHONE, "^Test music$", scroll=True); time.sleep(2)  # the list has to come to rest, or the tap misses
 tap(PHONE, "^Test music$", last=True); find(PHONE, "^Test music. The big button opens it"); print("ok: another main app from the phone")
 to_home(); boot = lambda: sh(PLAYER, "cat", "/proc/sys/kernel/random/boot_id").strip()
 first = boot(); tap(PHONE, "^Maintenance$", scroll=True)
