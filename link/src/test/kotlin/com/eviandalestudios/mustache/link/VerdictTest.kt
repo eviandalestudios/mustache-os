@@ -4,6 +4,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VerdictTest {
@@ -80,5 +81,43 @@ class VerdictTest {
         assertEquals(20 * min, verdict(r, used = mapOf(music to 600L)).nextChangeMs(music))
         val now = at(23, 12)
         assertEquals(5 * min, verdict(r, now, free = now.toInstant().toEpochMilli() + 5 * min).nextChangeMs(music))
+    }
+
+    @Test fun `numbers a phone must never send are put right`() {
+        val r = Rules(
+            apps = mapOf(music to AppRule(true, -5), stories to AppRule(true, 99_999)),
+            weekdayLimitMin = -1, weekendLimitMin = 5_000, bedtime = Bedtime(-60, 24 * 60 + 30),
+        ).sane()
+        assertEquals(0, r.apps[music]?.limitMin)
+        assertEquals(DAY_MIN, r.apps[stories]?.limitMin)
+        assertEquals(0, r.weekdayLimitMin)
+        assertEquals(DAY_MIN, r.weekendLimitMin)
+        assertEquals(Bedtime(23 * 60, 30), r.bedtime)
+        // A bedtime that starts and ends at the same minute is no bedtime.
+        assertNull(Rules(bedtime = Bedtime(60, 24 * 60 + 60)).sane().bedtime)
+        val fine = Rules(rev = 4, apps = mapOf(music to AppRule(false, 30)), weekdayLimitMin = 60, bedtime = Bedtime(20 * 60, 7 * 60), paused = true)
+        assertEquals(fine, fine.sane())
+    }
+
+    @Test fun `rules that slipped through anyway don't stop the player`() {
+        for (bed in listOf(Bedtime(-1, 7 * 60), Bedtime(20 * 60, -90), Bedtime(Int.MIN_VALUE, Int.MAX_VALUE))) {
+            val v = verdict(Rules(bedtime = bed, weekdayLimitMin = -3, apps = mapOf(music to AppRule(true, -3))))
+            v.block(music)
+            assertTrue(v.nextChangeMs(music) > 0)
+        }
+    }
+
+    @Test fun `words from a newer or older version are skipped, not fatal`() {
+        // A newer player names a reason this phone has never heard of, and adds a field.
+        val app = LinkJson.decodeFromString(AppInfo.serializer(), """{"pkg":"a","label":"A","allowed":true,"block":"HOMEWORK_FIRST","soon":1}""")
+        assertNull(app.block)
+        // An older player says nothing about permissions or its time zone.
+        val old = LinkJson.decodeFromString(PlayerStatus.serializer(),
+            """{"model":"G7","version":"0.4.0","batteryPercent":50,"charging":false,"rules":{},"apps":[{"pkg":"a","label":"A","allowed":true}],"now":1}""")
+        assertNull(old.zone); assertNull(old.apps[0].asks); assertNull(old.apps[0].may)
+        // What an older phone sends still reads the same.
+        assertEquals(Request.SetVolumeLimit(60), LinkJson.decodeFromString(Request.serializer(), """{"type":"volume","percent":60}"""))
+        val sent = LinkJson.encodeToString(Request.serializer(), Request.SetAppPermissions("a", listOf("microphone")))
+        assertEquals(Request.SetAppPermissions("a", listOf("microphone")), LinkJson.decodeFromString(Request.serializer(), sent))
     }
 }

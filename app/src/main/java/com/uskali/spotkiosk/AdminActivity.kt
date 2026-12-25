@@ -7,6 +7,8 @@ import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import com.eviandalestudios.mustache.link.APP_PERMISSIONS
+import com.eviandalestudios.mustache.link.AppInfo
 import com.eviandalestudios.mustache.link.LogEvent
 
 /** PIN-gated maintenance screen. Still inside lock task; only our allow-list can be reached from here. */
@@ -53,6 +55,7 @@ class AdminActivity : KioskScreen() {
         }
         row(R.id.row_target) { chooseTarget() }
         row(R.id.row_extra) { chooseApps() }
+        row(R.id.row_permissions) { choosePermissions() }
         row(R.id.row_update) {
             val s = Updater.state
             if (s is Updater.State.Available) offerUpdate(s.release) else Updater.check()
@@ -87,7 +90,11 @@ class AdminActivity : KioskScreen() {
         row(R.id.row_find) {
             prefs.findMyPlayer = !prefs.findMyPlayer
             Kiosk.applyLocation(this, prefs.findMyPlayer)
-            toast(if (prefs.findMyPlayer) "Location on. Sign in to Google for Find My Device." else "Location off to save battery")
+            toast(when {
+                prefs.findMyPlayer -> "Location on. Sign in to Google for Find My Device."
+                AppPermissions.locationAllowed(this) -> "Find my player is off. Location stays on for the apps you let use it."
+                else -> "Location off to save battery"
+            })
             refresh()
         }
         row(R.id.row_adb) {
@@ -100,7 +107,7 @@ class AdminActivity : KioskScreen() {
                 refresh()
             } else confirm(
                 "Turn off PC connection?",
-                "USB debugging will be blocked. That's safer, but if you forget the PIN, the only way back in is a factory reset.",
+                "USB debugging will be blocked until you turn it on here again. That's safer: a PC that was allowed once can get past the lock. Keep your PIN written down. Without it the only way back in is a factory reset.",
                 "Turn off"
             ) {
                 Kiosk.setAdbLocked(this, true)
@@ -127,6 +134,15 @@ class AdminActivity : KioskScreen() {
 
     private fun row(id: Int, onClick: () -> Unit) =
         findViewById<View>(id).setOnClickListener { onClick() }
+
+    // Put down and forgotten, this screen would stay open for whoever picks the player up next
+    // (the screen never sleeps on the charger).
+    override val idleCloseMs: Long get() = IDLE_CLOSE_MS
+
+    override fun onIdle() {
+        // An update, installing and the unlocked 10 minutes have their own end.
+        if (Updater.busy || Kiosk.setupActive(this) || SettingsAccess.isWindowOpen(this)) stayOpen() else finish()
+    }
 
     override fun onResume() {
         super.onResume()
@@ -172,12 +188,16 @@ class AdminActivity : KioskScreen() {
             })
             append("\n")
             append(if (targetOk) "$targetName is ready." else "$targetName isn't installed yet.")
+            if (owner && Kiosk.isAdbOn(this@AdminActivity))
+                append("\nA PC can connect (the home screen says PC ON). When setup is done, turn off \"Allow PC connection\" below.")
         }
 
         text(R.id.val_setup, if (setupMs > 0) "ON · $setupMin MIN" else "OFF", if (setupMs > 0) R.color.mo_warn else R.color.mo_text_2)
         text(R.id.val_target, targetName, R.color.mo_text_2)
         val more = Controls.extraApps(this).size
         text(R.id.val_extra, if (more == 0) "NONE" else "$more", R.color.mo_text_2)
+        val trusted = AppPermissions.count(this)
+        text(R.id.val_permissions, if (trusted == 0) "NONE" else "$trusted", R.color.mo_text_2)
         val loudest = VolumeLimit.percent(this)
         text(R.id.val_volume, if (loudest == VolumeLimit.NONE) "NONE" else "$loudest%", R.color.mo_text_2)
         text(R.id.val_mode,
@@ -257,7 +277,8 @@ class AdminActivity : KioskScreen() {
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
         ).map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
             .distinctBy { it.first }
-            .filter { it.first != packageName }
+            // Not the ways out of the lock (Settings, the Play Store): the same list a parent's phone can't allow.
+            .filter { it.first !in Controls.neverAllowed(this) }
             .sortedBy { it.second.lowercase() }
         val labels = apps.map { "${it.second}\n${it.first}" }.toTypedArray()
         show(
@@ -278,6 +299,43 @@ class AdminActivity : KioskScreen() {
                 .setTitle("Apps on the home screen")
                 .setMultiChoiceItems(apps.map { it.label }.toTypedArray(), apps.map { it.allowed }.toBooleanArray()) { _, i, on ->
                     Controls.setAllowed(this, apps[i].pkg, on)
+                    refresh()
+                }
+                .setPositiveButton("Done", null)
+        )
+    }
+
+    /** What an app on the home screen may use beyond playing. First the app, then its switches. */
+    private fun choosePermissions() {
+        val apps = Controls.installedApps(this).filter { it.allowed }
+        if (apps.isEmpty()) { toast("No apps are on the home screen yet"); return }
+        val lines = apps.map { app ->
+            val may = app.may.orEmpty().mapNotNull { APP_PERMISSIONS[it] }
+            app.label + "\n" + when {
+                app.asks.isNullOrEmpty() -> "Asks for nothing more"
+                may.isEmpty() -> "Nothing more allowed"
+                else -> may.joinToString(", ")
+            }
+        }
+        show(
+            AlertDialog.Builder(this)
+                .setTitle("What may each app use?")
+                .setItems(lines.toTypedArray()) { _, i -> choosePermissions(apps[i]) }
+                .setNegativeButton("Done", null)
+        )
+    }
+
+    private fun choosePermissions(app: AppInfo) {
+        val asks = app.asks.orEmpty().filter { it in APP_PERMISSIONS }
+        if (asks.isEmpty()) { toast("${app.label} doesn't ask for anything more"); return }
+        val may = app.may.orEmpty().toMutableSet()
+        show(
+            AlertDialog.Builder(this)
+                .setTitle(app.label)
+                .setMultiChoiceItems(asks.map { APP_PERMISSIONS.getValue(it) }.toTypedArray(), asks.map { it in may }.toBooleanArray()) { _, i, on ->
+                    if (on) may += asks[i] else may -= asks[i]
+                    AppPermissions.set(this, app.pkg, may)
+                    Controls.log(this, LogEvent.Kind.RULES_CHANGED, "Maintenance")
                     refresh()
                 }
                 .setPositiveButton("Done", null)
@@ -317,4 +375,8 @@ class AdminActivity : KioskScreen() {
 
     private fun toast(msg: String, long: Boolean = false) =
         Toast.makeText(this, msg, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+
+    private companion object {
+        const val IDLE_CLOSE_MS = 3 * 60_000L
+    }
 }

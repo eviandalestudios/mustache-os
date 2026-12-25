@@ -75,7 +75,7 @@ From the locked, normal state:
 - [ ] Home button returns to MustacheOS / Spotify, never to a launcher or other app.
 - [ ] Back cannot escape the allowed app.
 - [ ] Recents does nothing.
-- [ ] Notification shade does not pull down.
+- [ ] The notification shade pulls down and shows the music controls, but nothing else: no quick settings (Wi-Fi, Bluetooth, the gear).
 - [ ] Long-press power shows **nothing** (no menu at all; the G7's menu had a Screenshot entry).
 - [ ] Volume key popup appears, but its gear button does nothing.
 - [ ] Swiping near the bottom edge does not bring up the nav bar.
@@ -112,8 +112,7 @@ On the G7: Maintenance > **Allow PC connection** (turn it OFF). Confirm. (adb st
 
 ## 11. Recovery
 
-- **Forgot the PIN, adb still enabled:** `& $adb shell pm clear com.uskali.spotkiosk` resets the PIN; device owner survives.
-- **Forgot the PIN, adb disabled:** recovery mode (step 8) and factory reset. FRP will ask for the Google account that was on the device. Then start again from step 2.
+- **Forgot the PIN:** there is no way around it, with or without a PC. (`adb shell pm clear` does not reset it: Android refuses to clear the data of the app that is in charge of the device.) The way back is recovery mode (step 8) and a factory reset. FRP will ask for the Google account that was on the device. Then start again from step 2. So keep the PIN written down next to the recovery key combo.
 - **Un-provision on purpose:** Maintenance > **Uninstall Mustache OS**.
 - **Nav bar back:** `& $adb shell wm overscan reset`.
 - **"Signature mismatch" / `INSTALL_FAILED_UPDATE_INCOMPATIBLE`** on MustacheOS: wrong keystore. A device-owner app cannot be uninstalled, so the fix on the G7 is a factory reset.

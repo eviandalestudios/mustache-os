@@ -91,8 +91,7 @@ if ($Unprovision) {
     }
     Warn "adb cannot remove a non-test device owner (this is by design in Android)."
     Write-Host "Use the in-app route: open Maintenance (hot corner or long-press the status line, enter your PIN) > Remove device owner."
-    Write-Host "If you cannot reach Maintenance (forgotten PIN): with USB debugging on, 'adb shell pm clear $pkg' resets the PIN (device owner survives);"
-    Write-Host "otherwise factory reset via recovery mode. See INSTALL.md section 11."
+    Write-Host "If you cannot reach Maintenance (forgotten PIN): factory reset via recovery mode. A PC cannot reset the PIN. See INSTALL.md section 11."
     exit 1
 }
 

@@ -2,12 +2,31 @@
 // (Chrome, Edge and other Chromium browsers) and runs the steps in provision.js.
 
 import { Adb, AdbDaemonTransport } from "@yume-chan/adb";
-import AdbWebCredentialStore from "@yume-chan/adb-credential-web";
 import { AdbDaemonWebUsbDevice, AdbDaemonWebUsbDeviceManager } from "@yume-chan/adb-daemon-webusb";
 import { ReadableStream } from "@yume-chan/stream-extra";
 import { provision, SetupError } from "./provision.js";
 
 const APK_URL = "MustacheOS.apk";
+
+// The key this page shows the player lives only while the page is open, and never touches the
+// browser's storage. A stored key would stay usable by this web address long after setup, on every
+// player that was told "Always allow".
+let pageKey = null;
+const credentialStore = {
+    async generateKey() {
+        const { privateKey } = await crypto.subtle.generateKey(
+            { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-1" },
+            true, ["sign", "verify"],
+        );
+        pageKey = { buffer: new Uint8Array(await crypto.subtle.exportKey("pkcs8", privateKey)), name: `MustacheOS@${location.hostname}` };
+        return pageKey;
+    },
+    *iterateKeys() {
+        if (pageKey) yield pageKey;
+    },
+};
+// Earlier versions of this page did store one. Throw it away.
+try { indexedDB.deleteDatabase("Tango"); } catch { /* no storage in this browser */ }
 const CHUNK = 64 * 1024;
 
 const $ = (id) => document.getElementById(id);
@@ -201,18 +220,18 @@ async function run() {
         }
 
         ui.step("Asking the player for permission");
-        const waiting = line("warn", "Look at the player. If it asks 'Allow USB debugging?', tick 'Always allow from this computer' and tap Allow. (A question about access to the tablet's data is a different one and does not count.)");
+        const waiting = line("warn", "Look at the player. If it asks 'Allow USB debugging?', tap Allow. There is no need to tick 'Always allow'. (A question about access to the tablet's data is a different one and does not count.)");
         const transport = await within(
             Promise.race([
                 AdbDaemonTransport.authenticate({
                     serial: usb.serial,
                     connection,
-                    credentialStore: new AdbWebCredentialStore("MustacheOS"),
+                    credentialStore,
                 }),
                 stayedPlugged,
             ]),
             90,
-            "The player never asked 'Allow USB debugging?', or nobody answered it. On the player, open Settings > Developer options, turn USB debugging off and on again, keep the screen unlocked, then click Try again. If you did tap Allow, just click Try again: the player remembers the answer.",
+            "The player never asked 'Allow USB debugging?', or nobody answered it. On the player, open Settings > Developer options, turn USB debugging off and on again, keep the screen unlocked, then click Try again. If you did tap Allow, click Try again and tap Allow once more.",
         );
         waiting.remove();
         note(`banner: ${JSON.stringify(transport.banner)}`);

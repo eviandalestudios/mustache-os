@@ -22,6 +22,23 @@ class MusicActivity : Activity() {
         super.onCreate(b)
         setContentView(TextView(this).apply { text = "Test music playing"; textSize = 24f })
         startForegroundService(Intent(this, MusicService::class.java))
+        // Like an app that wants more than it needs. On a Mustache OS player nobody is asked.
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 1)
+    }
+}
+
+/**
+ * An allowed app trying to show a screen of an app that isn't allowed, inside its own window:
+ * the share sheet ("how" = share) or a page of Android's Settings ("how" = settings).
+ */
+class LeaveActivity : Activity() {
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        setContentView(TextView(this).apply { text = "Trying to leave"; textSize = 24f })
+        val out = if (intent.getStringExtra("how") == "settings") Intent(android.provider.Settings.ACTION_DATE_SETTINGS)
+            else Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "hello"), "Share")
+        runCatching { startActivity(out) }
     }
 }
 

@@ -81,6 +81,16 @@ class ParentModel(app: Application) : AndroidViewModel(app) {
         message = "Couldn't reach the player, so the volume limit didn't change. Wake it up and try again."
     }
 
+    /** Everything [pkg] may use on the player, by the names in APP_PERMISSIONS. */
+    fun allowToUse(pkg: String, may: List<String>) = ask(Request.SetAppPermissions(pkg, may)) {
+        message = "Couldn't reach the player, so nothing changed. Wake it up and try again."
+    }
+
+    /** Bedtime and limits go by the player's clock: put it in the time zone this phone is in. */
+    fun useThisTimeZone() = ask(Request.SetTimeZone(java.time.ZoneId.systemDefault().id)) {
+        message = "Couldn't reach the player, so its clock didn't change. Wake it up and try again."
+    }
+
     /** Sends waiting changes, or just asks how things are. */
     fun refresh() = ask(null) {}
 

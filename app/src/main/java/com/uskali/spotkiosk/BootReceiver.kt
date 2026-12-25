@@ -24,6 +24,10 @@ class BootReceiver : BroadcastReceiver() {
                     Controls.onBoot(app)
                     Kiosk.setSetupMode(app, false) // also clears the policy stamp and re-applies
                     Controls.log(app, LogEvent.Kind.STARTED)
+                    // The home screen normally locks itself when it appears. If it came up before
+                    // that was possible, bring it forward again, locked.
+                    if (Kiosk.isOwner(app) && Kiosk.userSetupComplete(app) && !SettingsAccess.isLocked(app))
+                        Kiosk.launchHome(app)
                 } else {
                     Prefs(app).policyStamp = null
                     Kiosk.applyPolicy(app)

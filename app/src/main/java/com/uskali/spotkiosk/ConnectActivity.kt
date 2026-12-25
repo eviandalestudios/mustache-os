@@ -48,10 +48,11 @@ abstract class ConnectActivity : KioskScreen() {
         findViewById<View>(R.id.row_more).setOnClickListener {
             pins.unlock("Grown-ups") { SettingsAccess.openSettings(this, settingsTarget) }
         }
-        // Device owner grants these silently; the request is the fallback (auto-granted by policy).
+        // Device owner grants these silently. Asking is only for a player that isn't set up yet:
+        // on one that is, Android answers every question with no.
         Kiosk.grantSelf(this)
         val missing = neededPermissions().filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
+        if (missing.isNotEmpty() && !Kiosk.isOwner(this)) requestPermissions(missing.toTypedArray(), 1)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

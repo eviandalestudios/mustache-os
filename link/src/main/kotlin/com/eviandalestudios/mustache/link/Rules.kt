@@ -19,7 +19,20 @@ data class Rules(
     val paused: Boolean = false,
     /** Also reachable over Bluetooth. Off by default: it keeps the player's Bluetooth radio busy. */
     val bluetooth: Boolean = false,
-)
+) {
+    /**
+     * The same rules with every number where it can be. The player runs this on whatever a phone
+     * sends before keeping it, so a broken or hostile phone app can't leave it with rules it chokes on.
+     */
+    fun sane(): Rules = copy(
+        apps = apps.mapValues { (_, a) -> a.copy(limitMin = a.limitMin?.coerceIn(0, DAY_MIN)) },
+        weekdayLimitMin = weekdayLimitMin?.coerceIn(0, DAY_MIN),
+        weekendLimitMin = weekendLimitMin?.coerceIn(0, DAY_MIN),
+        bedtime = bedtime?.let { Bedtime(Math.floorMod(it.from, DAY_MIN), Math.floorMod(it.to, DAY_MIN)) }?.takeIf { it.from != it.to },
+    )
+}
+
+const val DAY_MIN = 24 * 60
 
 @Serializable
 data class AppRule(val allowed: Boolean, val limitMin: Int? = null)
@@ -85,7 +98,7 @@ class Verdict(
             dayLimitMin?.let { at += nowMs + it * 60_000L - used.total * 1000 }
             rules.apps[inUse]?.limitMin?.let { at += nowMs + it * 60_000L - (used.seconds[inUse] ?: 0L) * 1000 }
         }
-        return at.filter { it > nowMs }.min() - nowMs
+        return (at.filter { it > nowMs }.minOrNull() ?: (nowMs + 60_000L)) - nowMs
     }
 
     private fun limitOn(day: LocalDate) =
@@ -97,5 +110,5 @@ class Verdict(
         return if (b.from <= b.to) m >= b.from && m < b.to else m >= b.from || m < b.to
     }
 
-    private fun time(min: Int) = LocalTime.of((min / 60) % 24, min % 60)
+    private fun time(min: Int) = Math.floorMod(min, DAY_MIN).let { LocalTime.of(it / 60, it % 60) }
 }

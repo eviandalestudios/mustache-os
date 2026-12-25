@@ -34,6 +34,7 @@ import java.net.NetworkInterface
 import java.security.SecureRandom
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.serialization.Serializable
@@ -52,6 +53,7 @@ data class Phone(val id: String, val key: String, val name: String, val added: L
  */
 object Controls {
     private const val DAYS_KEPT = 14
+    private const val MAX_LOG_LINES = 2_000
     private const val PAIRING_MS = 10 * 60_000L
     private const val SESSION_GAP_MS = 2 * 60_000L
     private val lock = Any()
@@ -73,14 +75,19 @@ object Controls {
         sp(ctx).edit().putString("phones", LinkJson.encodeToString(ListSerializer(Phone.serializer()), v)).commit()
 
     fun rules(ctx: Context): Rules = synchronized(lock) {
-        sp(ctx).getString("rules", null)?.let { LinkJson.decodeFromString(Rules.serializer(), it) } ?: Rules()
+        val saved = sp(ctx).getString("rules", null) ?: return@synchronized Rules()
+        // Rules that can't be read must not stop the player; without rules the usual apps play.
+        runCatching { LinkJson.decodeFromString(Rules.serializer(), saved).sane() }
+            .onFailure { Log.w(AdminReceiver.TAG, "rules unreadable: ${it.message}") }.getOrDefault(Rules())
     }
 
     private fun saveRules(ctx: Context, v: Rules) =
         sp(ctx).edit().putString("rules", LinkJson.encodeToString(Rules.serializer(), v)).commit()
 
     private fun usage(ctx: Context): List<DayUsage> =
-        sp(ctx).getString("usage", null)?.let { LinkJson.decodeFromString(ListSerializer(DayUsage.serializer()), it) } ?: emptyList()
+        sp(ctx).getString("usage", null)?.let {
+            runCatching { LinkJson.decodeFromString(ListSerializer(DayUsage.serializer()), it) }.getOrNull()
+        } ?: emptyList()
 
     private fun freeUntil(ctx: Context) = sp(ctx).getLong("free_until", 0L)
     private fun lastApp(ctx: Context) = sp(ctx).getString("last_app", null)
@@ -110,6 +117,7 @@ object Controls {
         saveRules(ctx, r.copy(rev = r.rev + 1, apps = r.apps + (pkg to AppRule(on, r.apps[pkg]?.limitMin))))
         log(ctx, LogEvent.Kind.RULES_CHANGED, "Maintenance")
         enforce(ctx)
+        AppPermissions.apply(ctx) // a new app on the home screen gets what playing needs
         GuardService.poke()
         changed()
     } }
@@ -124,8 +132,8 @@ object Controls {
         Block.NOT_ALLOWED -> "Not on this player"
         Block.PAUSED -> "Paused by a grown-up"
         Block.BEDTIME -> {
-            val to = rules(ctx).bedtime?.to ?: 0
-            "Bedtime. Back at " + LocalTime.of((to / 60) % 24, to % 60).format(DateTimeFormatter.ofPattern("h:mm"))
+            val to = Math.floorMod(rules(ctx).bedtime?.to ?: 0, 24 * 60)
+            "Bedtime. Back at " + LocalTime.of(to / 60, to % 60).format(DateTimeFormatter.ofPattern("h:mm"))
         }
         Block.DAY_LIMIT, Block.APP_LIMIT -> "That's all for today"
     }
@@ -170,6 +178,7 @@ object Controls {
             if (carryMs >= 1000) { addUsage(ctx, pkg, carryMs / 1000); carryMs %= 1000 }
         }
         lastTick = now
+        forget(ctx)
         active = inUse(ctx)
         val s = session
         if (s != null && (if (active == null) now - s.lastSeen > SESSION_GAP_MS else active != s.pkg)) endSession(ctx)
@@ -187,6 +196,33 @@ object Controls {
         val new = day.copy(seconds = day.seconds + (pkg to (day.seconds[pkg] ?: 0L) + seconds))
         val list = (listOf(new) + all.filter { it.date != today }).take(DAYS_KEPT)
         sp(ctx).edit().putString("usage", LinkJson.encodeToString(ListSerializer(DayUsage.serializer()), list)).apply()
+    }
+
+    /**
+     * Once a day, drops what is older than [DAYS_KEPT] days from the use per day and from the log,
+     * whether or not the player was used or a phone looked in the meantime.
+     */
+    private fun forget(ctx: Context) {
+        val today = LocalDate.now()
+        val p = sp(ctx)
+        if (p.getString("forgot", null) == today.toString()) return
+        if (today.year < 2026) return // a clock that fell back to 1970 says nothing about age
+        val oldestDay = today.minusDays(DAYS_KEPT - 1L).toString()
+        val all = usage(ctx)
+        val kept = all.filter { it.date >= oldestDay } // yyyy-MM-dd sorts like text
+        val edit = p.edit().putString("forgot", today.toString())
+        if (kept.size != all.size) edit.putString("usage", LinkJson.encodeToString(ListSerializer(DayUsage.serializer()), kept))
+        edit.commit()
+        val f = logFile(ctx)
+        if (!f.exists()) return
+        runCatching {
+            val oldest = System.currentTimeMillis() - DAYS_KEPT * 86_400_000L
+            val lines = f.readLines()
+            val fresh = lines.filter { line ->
+                runCatching { LinkJson.decodeFromString(LogEvent.serializer(), line).at >= oldest }.getOrDefault(false)
+            }.takeLast(MAX_LOG_LINES)
+            if (fresh.size != lines.size) f.writeText(fresh.joinToString("") { it + "\n" })
+        }.onFailure { Log.w(AdminReceiver.TAG, "log: ${it.message}") }
     }
 
     private fun endSession(ctx: Context) {
@@ -300,11 +336,8 @@ object Controls {
         val f = logFile(ctx)
         if (!f.exists()) return emptyList()
         val oldest = System.currentTimeMillis() - DAYS_KEPT * 86_400_000L
-        val lines = f.readLines()
-        val kept = lines.mapNotNull { runCatching { LinkJson.decodeFromString(LogEvent.serializer(), it) }.getOrNull() }
-            .filter { it.at >= oldest }.takeLast(2_000)
-        if (kept.size < lines.size - 100)
-            f.writeText(kept.joinToString("") { LinkJson.encodeToString(LogEvent.serializer(), it) + "\n" })
+        val kept = f.readLines().mapNotNull { runCatching { LinkJson.decodeFromString(LogEvent.serializer(), it) }.getOrNull() }
+            .filter { it.at >= oldest }.takeLast(MAX_LOG_LINES)
         val now = session?.takeIf { it.ms >= 10_000 }?.let { LogEvent(it.startedAt, LogEvent.Kind.USED, it.pkg, it.ms / 1000) }
         return (kept + listOfNotNull(now)).sortedByDescending { it.at }
     }
@@ -372,9 +405,13 @@ object Controls {
             is Request.Hello, Request.GetStatus -> Reply.Status(status(ctx))
             is Request.SetRules -> {
                 if (request.rules.rev != rules(ctx).rev) return Reply.Conflict(status(ctx))
-                val apps = request.rules.apps.filterKeys { it !in neverAllowed(ctx) }
-                saveRules(ctx, request.rules.copy(rev = request.rules.rev + 1, apps = apps))
+                // Only apps this player offered to choose from, and every number where it can be:
+                // the phone's app decides what is sent, and a paired phone isn't always a careful one.
+                val offered = installedApps(ctx).map { it.pkg }.toSet() + knownApps(ctx)
+                val apps = request.rules.apps.filterKeys { it in offered && it !in neverAllowed(ctx) }
+                saveRules(ctx, request.rules.sane().copy(rev = request.rules.rev + 1, apps = apps))
                 log(ctx, LogEvent.Kind.RULES_CHANGED, phone.name)
+                AppPermissions.apply(ctx)
                 applied(ctx)
             }
             is Request.GiveTime -> {
@@ -387,6 +424,18 @@ object Controls {
                 VolumeLimit.set(ctx, request.percent)
                 log(ctx, LogEvent.Kind.RULES_CHANGED, phone.name)
                 Reply.Status(status(ctx))
+            }
+            is Request.SetAppPermissions -> {
+                // Something that isn't on the home screen gets nothing, whatever the phone sends.
+                if (request.pkg in knownApps(ctx) && request.pkg !in neverAllowed(ctx)) {
+                    AppPermissions.set(ctx, request.pkg, request.may)
+                    log(ctx, LogEvent.Kind.RULES_CHANGED, phone.name)
+                }
+                Reply.Status(status(ctx))
+            }
+            is Request.SetTimeZone -> {
+                if (Kiosk.setTimeZone(ctx, request.zone)) log(ctx, LogEvent.Kind.RULES_CHANGED, phone.name)
+                applied(ctx)
             }
             Request.GetLog -> Reply.Log(readLog(ctx))
             Request.Unpair -> { removePhone(ctx, id); Reply.Done }
@@ -401,7 +450,7 @@ object Controls {
     }
 
     /** Ways out of the kiosk. A phone can't allow these, whatever it sends. */
-    private fun neverAllowed(ctx: Context) =
+    fun neverAllowed(ctx: Context) =
         setOf(ctx.packageName, Kiosk.PLAY_STORE, "com.android.settings", "com.google.android.gms", "com.google.android.packageinstaller")
 
     /** Every app a grown-up can choose from. */
@@ -412,7 +461,13 @@ object Controls {
         pm.queryIntentActivities(launcher, PackageManager.MATCH_UNINSTALLED_PACKAGES)
             .distinctBy { it.activityInfo.packageName }
             .filter { it.activityInfo.packageName !in neverAllowed(ctx) }
-            .map { val pkg = it.activityInfo.packageName; AppInfo(pkg, it.loadLabel(pm).toString(), v.allowed(pkg), v.block(pkg)) }
+            .map {
+                val pkg = it.activityInfo.packageName
+                val allowed = v.allowed(pkg)
+                AppInfo(pkg, it.loadLabel(pm).toString(), allowed, v.block(pkg),
+                    asks = if (allowed) AppPermissions.asked(ctx, pkg) else null,
+                    may = if (allowed) AppPermissions.allowed(ctx, pkg) else null)
+            }
             .sortedBy { it.label.lowercase() }
     }
 
@@ -426,6 +481,7 @@ object Controls {
             freeUntil = freeUntil(ctx), now = System.currentTimeMillis(), unlocked = unlocked(ctx),
             bluetoothProblem = BluetoothLink.problem(ctx),
             volumeLimit = VolumeLimit.percent(ctx),
+            zone = ZoneId.systemDefault().id,
         )
     }
 }

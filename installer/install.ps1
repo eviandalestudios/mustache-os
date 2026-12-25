@@ -13,6 +13,53 @@ $apk    = "$home_\MustacheOS.apk"
 $ptUrl  = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip"
 $apkUrl = "https://github.com/eviandalestudios/mustache-os/releases/latest/download/MustacheOS.apk"
 
+# The key every Mustache OS release is signed with (SHA-256 of its certificate). A download signed
+# with anything else is not installed. If you publish your own build, put your own key's value here.
+$signedBy = "f0b56082643e742e5101d933247fb5177706cb0282a870a8db90940efa45142a"
+
+# Who signed an APK: the SHA-256 of the first certificate in its APK Signing Block (scheme v3, else v2).
+# Returns $null when there is none. Android checks the signature itself when it installs.
+function Get-ApkSigner([string]$path) {
+    try {
+        $b = [IO.File]::ReadAllBytes($path)
+        $eocd = -1
+        for ($i = $b.Length - 22; $i -ge [Math]::Max(0, $b.Length - 65557); $i--) {
+            if ($b[$i] -eq 0x50 -and $b[$i + 1] -eq 0x4B -and $b[$i + 2] -eq 5 -and $b[$i + 3] -eq 6) { $eocd = $i; break }
+        }
+        if ($eocd -lt 0) { return $null }
+        $dir = [long][BitConverter]::ToUInt32($b, $eocd + 16)
+        if ($dir -lt 32 -or $dir -gt $b.Length) { return $null }
+        if ([Text.Encoding]::ASCII.GetString($b, [int]($dir - 16), 16) -ne "APK Sig Block 42") { return $null }
+        $size = [long][BitConverter]::ToUInt64($b, [int]($dir - 24))
+        $at = $dir - $size
+        $end = $dir - 24
+        if ($at -lt 8) { return $null }
+        $found = @{}
+        while ($at + 12 -le $end) {
+            $len = [long][BitConverter]::ToUInt64($b, [int]$at)
+            $id = [BitConverter]::ToUInt32($b, [int]($at + 8)).ToString("x8")
+            if ($len -lt 4 -or $at + 8 + $len -gt $end) { return $null }
+            if ($id -eq "f05368c0" -or $id -eq "7109871a") {
+                # signers > first signer > signed data > digests, then certificates > first certificate
+                $p = [int]($at + 12)
+                $digests = [long][BitConverter]::ToUInt32($b, $p + 12)
+                $q = [long]$p + 16 + $digests
+                if ($q + 8 -gt $at + 8 + $len) { return $null }
+                $certLen = [long][BitConverter]::ToUInt32($b, [int]($q + 4))
+                if ($certLen -lt 1 -or $q + 8 + $certLen -gt $at + 8 + $len) { return $null }
+                $sha = [Security.Cryptography.SHA256]::Create()
+                $hash = $sha.ComputeHash($b, [int]($q + 8), [int]$certLen)
+                $found[$id] = -join ($hash | ForEach-Object { $_.ToString("x2") })
+            }
+            $at = $at + 8 + $len
+        }
+        if ($found["f05368c0"]) { return $found["f05368c0"] }
+        return $found["7109871a"]
+    } catch {
+        return $null
+    }
+}
+
 function Say($m)  { Write-Host $m }
 function Head($m) { Write-Host ""; Write-Host "== $m" -ForegroundColor Cyan }
 function Pause-Exit([int]$code) { Write-Host ""; Read-Host "Press Enter to close"; exit $code }
@@ -48,6 +95,16 @@ try {
     Say "Check the PC's internet connection and run the installer again."
     Pause-Exit 1
 }
+
+if ((Get-ApkSigner $apk) -ne $signedBy) {
+    Remove-Item $apk -ErrorAction SilentlyContinue
+    Write-Host ""
+    Write-Host "The download is not signed with the Mustache OS key, so it was not installed." -ForegroundColor Red
+    Say "Nothing on the player was changed. Run the installer again later. If it keeps happening,"
+    Say "please report it: https://github.com/eviandalestudios/mustache-os/issues"
+    Pause-Exit 1
+}
+Say "  [ok] Signed with the Mustache OS key."
 
 Head "Waiting for the player"
 $adb = "$sdk\platform-tools\adb.exe"

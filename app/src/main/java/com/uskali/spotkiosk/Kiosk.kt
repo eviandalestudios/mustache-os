@@ -56,10 +56,22 @@ object Kiosk {
 
     private fun lockTaskPackages(ctx: Context, settings: Boolean): Array<String> {
         var list = allowedPackages(ctx).toList()
+        // When an app asks for a permission, Android's permission screen starts inside that app and
+        // answers by itself (see applyPolicy: the answer is no unless a grown-up allowed it). Where
+        // other apps' screens are blocked inside an allowed app, that one must get through, or every
+        // such question ends in an "App is not available" message.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) permissionScreen(ctx)?.let { list = list + it }
         if (settings) list = list + SETTINGS
         if (Prefs(ctx).setupMode) list = list + SETTINGS + PLAY_STORE + GMS
         return list.distinct().toTypedArray()
     }
+
+    /** The system app that answers an app's permission question. Its name differs between makers. */
+    private fun permissionScreen(ctx: Context): String? = runCatching {
+        ctx.packageManager.queryIntentActivities(
+            Intent("android.content.pm.action.REQUEST_PERMISSIONS"), PackageManager.MATCH_SYSTEM_ONLY
+        ).firstOrNull()?.activityInfo?.packageName
+    }.getOrNull()
 
     /** Temporarily let com.android.settings run inside lock task (Wi-Fi / Bluetooth buttons).
      *  KioskActivity.onResume turns it back off, which also finishes any Settings task. */
@@ -82,11 +94,18 @@ object Kiosk {
     fun setupActive(ctx: Context): Boolean {
         val p = Prefs(ctx)
         if (!p.setupMode) return false
-        if (SystemClock.elapsedRealtime() < p.setupUntil) return true
+        // The deadline counts from when the player started. After a restart it means nothing, and
+        // read as it is it would leave the player open for up to another 30 minutes.
+        val left = p.setupUntil - SystemClock.elapsedRealtime()
+        if (p.setupBoot == bootCount(ctx) && left > 0 && left <= SETUP_MS) return true
         Log.i(AdminReceiver.TAG, "Setup mode expired")
         setSetupMode(ctx, false)
         return false
     }
+
+    /** Goes up by one every time the player starts. */
+    private fun bootCount(ctx: Context): Int =
+        runCatching { Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, 0) }.getOrDefault(0)
 
     fun setupRemainingMs(ctx: Context): Long =
         if (setupActive(ctx)) Prefs(ctx).setupUntil - SystemClock.elapsedRealtime() else 0L
@@ -122,14 +141,6 @@ object Kiosk {
         UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES
     )
 
-    private val TARGET_PERMISSIONS = listOf(
-        Manifest.permission.POST_NOTIFICATIONS,
-        Manifest.permission.BLUETOOTH_CONNECT,
-        // Spotify's Local Files (Settings > Show audio files from this device): Twirl's songs in Music/Twirl
-        Manifest.permission.READ_EXTERNAL_STORAGE,
-        "android.permission.READ_MEDIA_AUDIO"
-    )
-
     fun applyPolicy(ctx: Context) {
         if (!isOwner(ctx)) { Log.w(AdminReceiver.TAG, "Not device owner; policy skipped"); return }
         // QR-code setup makes us device owner while the setup wizard is still running. Locking
@@ -156,12 +167,15 @@ object Kiosk {
         //    FEATURE_HOME is mandatory: DPM throws IllegalArgumentException for
         //    FEATURE_NOTIFICATIONS without it. Home is harmless here because the
         //    persistent HOME is KioskActivity, so it is also the way back out of Settings.
-        dpm.setLockTaskFeatures(
-            admin,
-            DevicePolicyManager.LOCK_TASK_FEATURE_HOME or
+        //    From Android 11 an allowed app also can't open a screen of an app that isn't allowed
+        //    inside its own window (a web page in the browser, Settings, a share sheet). Android 9
+        //    and 10 have no switch for that.
+        var features = DevicePolicyManager.LOCK_TASK_FEATURE_HOME or
             DevicePolicyManager.LOCK_TASK_FEATURE_NOTIFICATIONS or
             DevicePolicyManager.LOCK_TASK_FEATURE_SYSTEM_INFO
-        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            features = features or DevicePolicyManager.LOCK_TASK_FEATURE_BLOCK_ACTIVITY_START_IN_TASK
+        dpm.setLockTaskFeatures(admin, features)
         runCatching { dpm.setKeyguardDisabled(admin, true) }
             .onFailure { Log.w(AdminReceiver.TAG, "keyguard: ${it.message}") }
 
@@ -181,15 +195,12 @@ object Kiosk {
         ALWAYS_RESTRICTIONS.forEach { dpm.addUserRestriction(admin, it) }
         CLEARED_RESTRICTIONS.forEach { dpm.clearUserRestriction(admin, it) }
 
-        // 5. The target can't be force-stopped / cleared, and never stalls on a permission prompt.
+        // 5. The target can't be force-stopped / cleared. No app stalls on a permission question,
+        //    and no child answers one: Android says no by itself, and AppPermissions hands out
+        //    what a grown-up decided.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
             dpm.setUserControlDisabledPackages(admin, listOf(target))
-        dpm.setPermissionPolicy(admin, DevicePolicyManager.PERMISSION_POLICY_AUTO_GRANT)
-        TARGET_PERMISSIONS.forEach { perm ->
-            runCatching {
-                dpm.setPermissionGrantState(admin, target, perm, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
-            }.onFailure { Log.w(AdminReceiver.TAG, "grant $perm: ${it.message}") }
-        }
+        dpm.setPermissionPolicy(admin, DevicePolicyManager.PERMISSION_POLICY_AUTO_DENY)
 
         // 6. Battery. The screen is the biggest drain on these players (the G7 has a 2000 mAh
         //    battery; its maker quotes ~5 h screen-on), and music needs no screen. So: screen off
@@ -212,15 +223,9 @@ object Kiosk {
         runCatching { dpm.setApplicationHidden(admin, target, false) }
         runCatching { dpm.setApplicationHidden(admin, TWIRL, false) }
         runCatching { dpm.setApplicationHidden(admin, YOTO, false) }
-        // Yoto never stalls on a prompt inside the kiosk (notifications; Bluetooth for a Yoto Player/Mini)
-        listOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.BLUETOOTH_CONNECT).forEach { perm ->
-            runCatching { dpm.setPermissionGrantState(admin, YOTO, perm, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED) }
-        }
-        runCatching {    // Twirl writes the songs to Music/Twirl on Android 9 (no prompt inside the kiosk)
-            dpm.setPermissionGrantState(admin, TWIRL, Manifest.permission.WRITE_EXTERNAL_STORAGE, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
-        }
         val app = ctx.applicationContext
         executor.execute { hideEverythingExceptAllowed(app) }
+        AppPermissions.apply(app)
 
         prefs.policyStamp = stamp
         Log.i(AdminReceiver.TAG, "Policy applied ($stamp)")
@@ -273,6 +278,7 @@ object Kiosk {
         val p = Prefs(ctx)
         p.setupMode = on
         p.setupUntil = if (on) SystemClock.elapsedRealtime() + SETUP_MS else 0L
+        p.setupBoot = if (on) bootCount(ctx) else 0
         p.policyStamp = null
         if (!isOwner(ctx)) return
         val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
@@ -301,11 +307,17 @@ object Kiosk {
         else alarms.cancel(pi)
     }
 
-    /** Location on (with Play services allowed to use it, and locked on) or off, for Find My Device. */
+    /** Location is on for Find my player, or because a grown-up let an app on the home screen use it. */
+    fun locationWanted(ctx: Context) = Prefs(ctx).findMyPlayer || AppPermissions.locationAllowed(ctx)
+
+    /**
+     * Location on and locked on, or off. [on] = Find my player: then Play services may use it too,
+     * for Google Find My Device.
+     */
     fun applyLocation(ctx: Context, on: Boolean) {
         if (!isOwner(ctx)) return
         val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
-        setLocationMode(ctx, on, highAccuracy = true)
+        setLocationMode(ctx, on || AppPermissions.locationAllowed(ctx), highAccuracy = true)
         val grant = if (on) DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED else DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT
         listOf(
             android.Manifest.permission.ACCESS_FINE_LOCATION,
@@ -320,7 +332,7 @@ object Kiosk {
      * already keeps it on. Device-only mode, so Google's location-consent popup never appears.
      */
     fun setScanLocation(ctx: Context, on: Boolean) {
-        if (!isOwner(ctx) || Prefs(ctx).findMyPlayer) return
+        if (!isOwner(ctx) || locationWanted(ctx)) return
         setLocationMode(ctx, on, highAccuracy = false)
     }
 
@@ -343,6 +355,25 @@ object Kiosk {
         }
         // Locked either way so nothing else on the player can change it.
         dpm.addUserRestriction(admin, UserManager.DISALLOW_CONFIG_LOCATION)
+    }
+
+    /**
+     * Bedtime and the daily limit go by this player's clock. A player that only has Wi-Fi can't tell
+     * where it is, so it keeps the time zone it was set up with until a grown-up's phone says otherwise.
+     */
+    fun setTimeZone(ctx: Context, zone: String): Boolean {
+        if (!isOwner(ctx) || zone !in java.time.ZoneId.getAvailableZoneIds()) return false
+        if (zone == java.time.ZoneId.systemDefault().id) return false
+        val dpm = dpm(ctx); val admin = AdminReceiver.component(ctx)
+        return runCatching {
+            // Android refuses a zone while it is set to pick one itself.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) dpm.setAutoTimeZoneEnabled(admin, false)
+            else @Suppress("DEPRECATION") dpm.setGlobalSetting(admin, Settings.Global.AUTO_TIME_ZONE, "0")
+            dpm.setTimeZone(admin, zone).also { done ->
+                // This app hears about the new zone a moment later; look it up again right now.
+                if (done) java.util.TimeZone.setDefault(null)
+            }
+        }.onFailure { Log.w(AdminReceiver.TAG, "time zone: ${it.message}") }.getOrDefault(false)
     }
 
     /** Runtime permissions our own Wi-Fi and Bluetooth pages need. Granted silently as device owner. */
@@ -441,6 +472,7 @@ object Kiosk {
         dpm.setLockTaskFeatures(admin, 0)
         dpm.setLockTaskPackages(admin, emptyArray())
         dpm.setPermissionPolicy(admin, DevicePolicyManager.PERMISSION_POLICY_PROMPT)
+        runCatching { AppPermissions.release(ctx) }
         runCatching { dpm.setKeyguardDisabled(admin, false) }
         dpm.clearUserRestriction(admin, UserManager.DISALLOW_CONFIG_LOCATION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
