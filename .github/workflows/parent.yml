@@ -92,17 +92,6 @@ jobs:
           timeout 60 adb -s emulator-5554 logcat -d > screenshots/player-logcat.txt || true
           timeout 60 adb -s emulator-5556 logcat -d > screenshots/phone-logcat.txt || true
           cp player.log phone.log screenshots/ || true
-      - name: Contact sheet in the log
-        if: always()
-        run: |
-          python3 - <<'PY'
-          import base64, cv2, glob, numpy as np, os
-          names = ["phone-18-maintenance", "phone-19-is-it-you", "phone-20-unlocked", "phone-21-new-pin", "phone-22-wifi", "phone-23-home-screen", "phone-24-log", "phone-26-main-app", "phone-not-found"]
-          pics = [cv2.resize(p, (360, 780), interpolation=cv2.INTER_AREA) for n in names if os.path.exists(f"screenshots/{n}.png") and (p := cv2.imread(f"screenshots/{n}.png")) is not None]
-          if pics:
-              data = base64.b64encode(cv2.imencode(".jpg", np.hstack(pics), [cv2.IMWRITE_JPEG_QUALITY, 70])[1]).decode()
-              for i in range(0, len(data), 4000): print("SHEET " + data[i:i + 4000])
-          PY
       - if: always()
         uses: actions/upload-artifact@v7
         with:
