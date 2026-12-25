@@ -221,7 +221,7 @@ for n in switches:
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
     sh(PHONE, "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(0.5)
 if switches:
-    tap(PHONE, "^Save$"); find(PHONE, "May use: "); time.sleep(2)
+    tap(PHONE, "^Save$"); find(PHONE, "May use: ", scroll=True); time.sleep(2)
 print("ok:", extra, "asked for", [said(n) for n in switches])
 tap(PLAYER, f"^{re.escape(extra)}$", rid="app_label")
 until("the added app opens", lambda: not any(n.get("resource-id").endswith("/tile_yoto") for n in nodes(PLAYER)))
@@ -235,7 +235,7 @@ tap(PHONE, "^Test music$", scroll=True); find(PHONE, "Everything is off until yo
 tap(PHONE, "^Microphone for Test music$"); tap(PHONE, "^Save$")
 until("the phone lets the app use the microphone", lambda: granted("RECORD_AUDIO"))
 assert not granted("CAMERA"), "the camera came along with the microphone"
-find(PHONE, "May use: microphone"); shot(PHONE, "3-apps-may-use")
+find(PHONE, "May use: microphone", scroll=True); shot(PHONE, "3-apps-may-use")
 tap(PHONE, "^Test music$"); find(PHONE, "Everything is off until you turn it on")
 tap(PHONE, "^Microphone for Test music$"); tap(PHONE, "^Save$")
 until("and takes it away again", lambda: not granted("RECORD_AUDIO"))
