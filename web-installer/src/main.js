@@ -4,7 +4,8 @@
 import { Adb, AdbDaemonTransport } from "@yume-chan/adb";
 import { AdbDaemonWebUsbDevice, AdbDaemonWebUsbDeviceManager } from "@yume-chan/adb-daemon-webusb";
 import { ReadableStream } from "@yume-chan/stream-extra";
-import { provision, SetupError } from "./provision.js";
+import { hostKind, messagesFor } from "./host.js";
+import { inspect, provision, SetupError } from "./provision.js";
 
 const APK_URL = "MustacheOS.apk";
 
@@ -32,6 +33,21 @@ const CHUNK = 64 * 1024;
 const $ = (id) => document.getElementById(id);
 const log = $("log");
 const button = $("install");
+const checkButton = $("check");
+
+// The page reads differently on a phone (which must be the powering end of the cable) and on a
+// computer. A phone browser in "desktop site" mode looks like a computer, so there is a switch.
+let host = hostKind(navigator);
+let say = messagesFor(host);
+function setHost(kind) {
+    host = kind;
+    say = messagesFor(kind);
+    document.documentElement.dataset.host = kind;
+}
+setHost(host);
+for (const el of document.querySelectorAll("[data-switch-to]")) {
+    el.addEventListener("click", () => setHost(el.dataset.switchTo));
+}
 const details = $("details");
 
 function line(cls, text) {
@@ -75,7 +91,6 @@ function fail(message, detail) {
     line("fail", message);
     note(`STOPPED: ${message}`);
     if (detail) note(detail);
-    button.disabled = false;
     button.textContent = "Try again";
 }
 
@@ -171,13 +186,22 @@ function wrap(adb) {
     };
 }
 
-async function run() {
+/** Keeps a phone's screen on while it works: a sleeping phone can cut the connection. Best effort. */
+async function keepAwake() {
+    try { return await navigator.wakeLock?.request("screen"); } catch { return undefined; }
+}
+
+/** @param {boolean} checkOnly connect and look at the player, but change nothing on it */
+async function run(checkOnly) {
     button.disabled = true;
+    checkButton.disabled = true;
     log.replaceChildren();
     trace.length = 0;
     details.hidden = false;
     $("done").hidden = true;
     note(navigator.userAgent);
+    note(`installing from a ${host}${checkOnly ? ", cable test only" : ""}`);
+    const awake = keepAwake();
 
     const manager = AdbDaemonWebUsbDeviceManager.BROWSER;
     let adb;
@@ -199,7 +223,7 @@ async function run() {
         ui.step("Finding the player");
         usb = await manager.requestDevice();
         if (!usb) {
-            fail("No player was chosen. Plug it in, make sure USB debugging is on, and pick it from the list. If the list is empty, try another cable: some only charge.");
+            fail(say.notChosen);
             return;
         }
         ui.ok(usb.name || usb.serial);
@@ -212,10 +236,12 @@ async function run() {
         } catch (e) {
             if (e instanceof AdbDaemonWebUsbDevice.DeviceBusyError) {
                 throw new SetupError(
-                    "Another program on this computer is already talking to the player. Close Android Studio and any phone tools, then try again. If you use adb, run 'adb kill-server' first.",
+                    say.busy,
                     String(e),
                 );
             }
+            // Android asks its own question before Chrome may use the cable; this is "Cancel" to it.
+            if (e?.name === "SecurityError") throw new SetupError(say.refused, String(e));
             throw e;
         }
 
@@ -238,6 +264,15 @@ async function run() {
         adb = new Adb(transport);
         ui.ok("Connected.");
 
+        if (checkOnly) {
+            const { alreadyOwner } = await Promise.race([inspect(wrap(adb), ui), stayedPlugged]);
+            ui.ok(alreadyOwner
+                ? "The cable works. Nothing on the player was changed."
+                : "The cable works and the player is ready for Mustache OS. Nothing on it was changed.");
+            button.textContent = "Install Mustache OS";
+            return;
+        }
+
         ui.step("Downloading Mustache OS");
         const apk = await fetchApk();
         ui.ok(`${(apk.length / 1048576).toFixed(1)} MB`);
@@ -247,7 +282,6 @@ async function run() {
         $("done").hidden = false;
         $("done").scrollIntoView({ block: "nearest" });
         button.textContent = "Set up another player";
-        button.disabled = false;
     } catch (e) {
         if (e instanceof SetupError) fail(e.message, e.detail);
         else fail("Setup stopped unexpectedly. Unplug the player, plug it back in and try again.", String(e && e.stack ? e.stack : e));
@@ -259,6 +293,9 @@ async function run() {
             try { await usb?.raw.close(); } catch { /* already gone */ }
         })();
         await Promise.race([letGo, new Promise((r) => setTimeout(r, 3000))]);
+        awake.then((lock) => lock?.release()).catch(() => {});
+        button.disabled = false;
+        checkButton.disabled = false;
     }
 }
 
@@ -271,8 +308,10 @@ $("copy").addEventListener("click", async () => {
 if (!AdbDaemonWebUsbDeviceManager.BROWSER) {
     $("unsupported").hidden = false;
     button.disabled = true;
+    checkButton.disabled = true;
 } else {
-    button.addEventListener("click", run);
+    button.addEventListener("click", () => run(false));
+    checkButton.addEventListener("click", () => run(true));
 }
 
 fetch("version.json", { cache: "no-cache" })

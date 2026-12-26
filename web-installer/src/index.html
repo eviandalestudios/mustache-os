@@ -20,6 +20,9 @@
   button { font: inherit; font-weight: 700; font-size: 19px; color: #04130a; background: var(--green); border: 0; border-radius: 999px; padding: 14px 30px; cursor: pointer; }
   button:disabled { opacity: .45; cursor: default; }
   button.quiet { font-size: 14px; font-weight: 600; padding: 6px 14px; margin-top: 10px; background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button.link { font-size: inherit; font-weight: 600; padding: 0; background: none; color: var(--green); text-decoration: underline; border-radius: 4px; }
+  #check { display: block; margin-top: 14px; }
+  html[data-host="phone"] .on-computer, html:not([data-host="phone"]) .on-phone { display: none; }
   details { margin-top: 14px; }
   button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
   #log { list-style: none; padding: 0; margin: 18px 0 0; }
@@ -40,11 +43,13 @@
 <body>
 <main>
   <h1>Install Mustache OS</h1>
-  <p class="lede">Turn an Android music player or tablet into a locked, kid-proof player. You need this computer, the player and a USB cable. <span id="version"></span></p>
+  <p class="lede">Turn an Android music player or tablet into a locked, kid-proof player. You need <span class="on-computer">this computer</span><span class="on-phone">this phone</span>, the player and a USB cable. <span id="version"></span></p>
+  <p class="small on-computer">On a phone? <button type="button" class="link" data-switch-to="phone">Show the phone steps</button></p>
+  <p class="small on-phone">On a computer? <button type="button" class="link" data-switch-to="computer">Show the computer steps</button></p>
 
   <section id="unsupported" class="notice" hidden>
     <h2>This browser can't do it</h2>
-    <p>The installer talks to the player over USB, which only Chrome, Edge and similar browsers allow. Open this page in Chrome or Edge on a Windows PC, Mac, Chromebook or Android phone.</p>
+    <p>The installer talks to the player over USB, which only Chrome, Edge and similar browsers allow. Open this page in Chrome or Edge on a Windows PC, Mac, Chromebook or Android phone. An iPhone or iPad can't do it in any browser.</p>
   </section>
 
   <section>
@@ -53,16 +58,35 @@
       <li><strong>Factory reset it</strong>, or start with a new one. Go through its setup and <strong>skip signing in</strong> to Google or any other account. Joining Wi-Fi is fine.</li>
       <li>Open <strong>Settings &gt; About</strong> (on Samsung: About tablet &gt; Software information) and tap <strong>Build number 7 times</strong>.</li>
       <li>Go back to Settings, open <strong>Developer options</strong> and turn on <strong>USB debugging</strong>.</li>
-      <li>Plug the player into this computer with a cable that carries data.</li>
+      <li class="on-computer">Plug the player into this computer with a cable that carries data.</li>
     </ol>
-    <p class="small" style="margin-top:12px">The HiFi Walker G7 comes with USB debugging already on, so it only needs steps 1 and 4.</p>
+    <p class="small on-phone" style="margin-top:12px">Charge the player to at least half first. It draws power from this phone while they are connected.</p>
+    <p class="small" style="margin-top:12px">USB debugging greyed out on a Samsung? Turn off <strong>Auto Blocker</strong> in Settings &gt; Security and privacy, and turn it back on when you're done.</p>
+    <p class="small" style="margin-top:12px">The HiFi Walker G7 comes with USB debugging already on, so skip steps 2 and 3.</p>
+  </section>
+
+  <section class="on-phone">
+    <h2>2. Cable the two together</h2>
+    <p>This phone has to be the end in charge of the cable. The surest way is a <strong>USB-C OTG adapter</strong> in this phone, then the player's ordinary USB cable from the adapter to the player.</p>
+    <p>A plain <strong>USB-C to USB-C cable</strong> can work too, but the two devices decide between themselves which is in charge. If the player isn't found, or this phone starts charging from the player:</p>
+    <ol>
+      <li>Unplug the cable at both ends and plug it in again, this phone first.</li>
+      <li>Still wrong? On this phone, open the USB notification (or search Settings for USB) and set <strong>USB controlled by</strong> to <strong>This device</strong>.</li>
+    </ol>
   </section>
 
   <section>
-    <h2>2. Install</h2>
-    <p>Keep the player unlocked. Click the button, pick the player from the list your browser shows, then tap <strong>Allow</strong> when the player asks "Allow USB debugging?".</p>
-    <p class="small">No question on the player? In its Developer options, turn USB debugging off and on again, then click the button once more.</p>
+    <h2><span class="on-computer">2</span><span class="on-phone">3</span>. Install</h2>
+    <p class="on-phone">Keep both screens on and unlocked, and stay on this page. There are up to three questions:</p>
+    <ol class="on-phone">
+      <li><strong>On this phone</strong>, your browser shows a list. Pick the player and tap Connect.</li>
+      <li><strong>On this phone</strong>, Android may ask if the browser can access the player. Tap OK.</li>
+      <li><strong>On the player</strong>, "Allow USB debugging?" Tap Allow.</li>
+    </ol>
+    <p class="on-computer">Keep the player unlocked. Click the button, pick the player from the list your browser shows, then tap <strong>Allow</strong> when the player asks "Allow USB debugging?".</p>
+    <p class="small">No question on the player? In its Developer options, turn USB debugging off and on again, then press the button once more.</p>
     <button id="install" type="button">Install Mustache OS</button>
+    <button id="check" type="button" class="quiet">Test the cable first (changes nothing)</button>
     <ul id="log" aria-live="polite"></ul>
     <details id="details" hidden>
       <summary class="small">Technical details (send these if something goes wrong)</summary>

@@ -18,6 +18,8 @@ export class SetupError extends Error {
     }
 }
 
+const shellOf = (device) => async (cmd) => (await device.shell(cmd)).replace(/\r/g, "");
+
 /** Owner lines from `dumpsys device_policy` (works on Android 9, unlike `dpm list-owners`). */
 export function parseOwners(dumpsys) {
     // Case-sensitive on purpose: ordinary device admins print 'testOnlyAdmin=' lines.
@@ -52,15 +54,11 @@ export function explainInstallFailure(out) {
 }
 
 /**
- * Runs the whole setup.
- * @param device  { shell(cmd): Promise<string>, push(path, bytes, onProgress): Promise<void> }
- * @param apk     Uint8Array with the Mustache OS APK
- * @param ui      { step(title), ok(text), warn(text), progress(fraction) }
- * @returns       { model, release, api, alreadyOwner }
+ * Looks at the player and says whether Mustache OS can go on it. Changes nothing.
+ * @returns { model, release, api, alreadyOwner }
  */
-export async function provision(device, apk, ui) {
-    const sh = async (cmd) => (await device.shell(cmd)).replace(/\r/g, "");
-
+export async function inspect(device, ui) {
+    const sh = shellOf(device);
     ui.step("Checking the player");
     const model = (await sh("getprop ro.product.model")).trim();
     const release = (await sh("getprop ro.build.version.release")).trim();
@@ -84,7 +82,7 @@ export async function provision(device, apk, ui) {
     }
 
     if (alreadyOwner) {
-        ui.ok("Mustache OS is already set up here. Updating it.");
+        ui.ok("Mustache OS is already set up here.");
     } else {
         const users = countUsers(await sh("pm list users"));
         if (users !== 1) {
@@ -100,6 +98,20 @@ export async function provision(device, apk, ui) {
         }
         ui.ok("One user and no accounts.");
     }
+    return { model, release, api, alreadyOwner };
+}
+
+/**
+ * Runs the whole setup.
+ * @param device  { shell(cmd): Promise<string>, push(path, bytes, onProgress): Promise<void> }
+ * @param apk     Uint8Array with the Mustache OS APK
+ * @param ui      { step(title), ok(text), warn(text), progress(fraction) }
+ * @returns       { model, release, api, alreadyOwner }
+ */
+export async function provision(device, apk, ui) {
+    const sh = shellOf(device);
+
+    const { model, release, api, alreadyOwner } = await inspect(device, ui);
 
     ui.step("Copying Mustache OS to the player");
     await device.push(REMOTE_APK, apk, (f) => ui.progress(f));
