@@ -12,14 +12,19 @@ runs end to end against a simulated tablet (`node test/e2e/run.mjs`, needs Playw
 ## From a phone
 
 Open the page in Chrome on an Android phone and cable the phone to the player. The page notices the
-phone and shows its own steps. **Not yet tried on two real devices.** What to know:
+phone and shows its own steps. The connection, the copy and the install
+command have worked from a real Android phone to a Galaxy Tab A7 Lite (2026-12-26), on a tablet that
+already had a newer Mustache OS. **Setting up a freshly reset player from a phone has not been tried yet.**
+What to know:
 
 - The phone must be the USB host. A USB-C OTG adapter in the phone settles that. With a plain C-to-C
   cable the two negotiate, and "USB controlled by" in the phone's USB settings can swap them.
 - Android asks on the phone whether the browser may use the player, before the player asks its own
   "Allow USB debugging?".
 - **Test the cable first** connects and reads the player's state, and changes nothing on it. It is safe
-  on a player that is already set up (turn on "Allow PC connection" in Maintenance first).
+  on a player that is already set up (in Maintenance, turn on "Allow PC
+  connection" and tap "Unlock for 10 minutes" first: a locked player can't show "Allow USB debugging?").
+- The phone may ask which app to use for the USB device. Close that without picking one.
 - iPhones and iPads have no WebUSB in any browser.
 
 ## Try it on your computer
