@@ -432,7 +432,11 @@ if BLUETOOTH:
     until("and play again", lambda: not suspended(MUSIC), 60)
     tap(PHONE, "^Maintenance$", scroll=True); tap(PHONE, "^Networks$", scroll=True)
     # The player's Wi-Fi was switched off above; asking for its networks turns it on.
-    find(PHONE, "^AndroidWifi$", timeout=60); shot(PHONE, "25-wifi-over-bluetooth"); time.sleep(3)
+    # A slow computer can need longer than the player waits; then the page says so, and a grown-up taps Look again.
+    for _ in range(4):
+        if said(find(PHONE, "^(AndroidWifi|The player sees no networks.)$", timeout=60)) == "AndroidWifi": break
+        print("no networks yet, looking again", flush=True); tap(PHONE, "^Look again$"); time.sleep(3)
+    find(PHONE, "^AndroidWifi$"); shot(PHONE, "25-wifi-over-bluetooth"); time.sleep(3)
     joined = lambda: bool(re.search(r"inet ", sh(PLAYER, "ip", "-4", "addr", "show", "wlan0")))
     if any("Saved" in said(n) or "Open" in said(n) for n in nodes(PHONE)): tap(PHONE, "^AndroidWifi$")
     else: tap(PHONE, "^Cancel$")
