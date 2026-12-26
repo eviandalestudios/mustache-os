@@ -84,6 +84,7 @@ def until(what, check, timeout=40):
             return
         time.sleep(0.5)
     shot(PLAYER, "failed"); shot(PHONE, "failed")
+    print("on the phone:", [(said(n), n.get("bounds"), n.get("checked")) for n in nodes(PHONE) if said(n)])
     print([l.strip() for l in sh(PLAYER, "dumpsys", "audio").splitlines() if "state:" in l][:30])
     print(sh(PLAYER, "dumpsys", "package", MUSIC)[-1500:])
     raise AssertionError("never happened: " + what)
@@ -408,7 +409,9 @@ def player_color():
     b, g, r = cv2.imread(shot(PLAYER, "23-look"))[700, 5]
     return int(r) + int(g) + int(b)
 dark = player_color()
-tap(PHONE, "^Light look$", scroll=True, last=True)
+# The title comes on screen before its switch does, and only the switch can be tapped: bring the whole row up.
+find(PHONE, "^Light look$", scroll=True); sh(PHONE, "input", "swipe", "300", "900", "300", "700", "300"); time.sleep(1)
+tap(PHONE, "^Light look$", last=True)
 until("the phone makes the player light", lambda: player_color() > dark + 300)
 shot(PHONE, "23-home-screen"); find(PHONE, "^Light look$"); time.sleep(3); tap(PHONE, "^Light look$", last=True)
 until("and dark again", lambda: player_color() == dark)
