@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -175,7 +176,7 @@ private fun App(m: ParentModel, scan: () -> Unit, withBluetooth: (() -> Unit) ->
         // A fresh scroll position per page.
         androidx.compose.runtime.key(page) {
             Column(Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp)) {
-                if (player == null) Welcome(scan)
+                if (player == null) Welcome(m, scan)
                 else {
                     if (page != Page.HOME) {
                         TextButton({ page = Page.HOME }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("← ${player.name}", color = LakeText) }
@@ -188,7 +189,7 @@ private fun App(m: ParentModel, scan: () -> Unit, withBluetooth: (() -> Unit) ->
                         Page.APPS -> Apps(m, player)
                         Page.TIME -> Time(m, player)
                         Page.ACTIVITY -> Activity(m, player)
-                        Page.MAINTENANCE -> MaintenancePage(m, player, prove)
+                        Page.MAINTENANCE -> MaintenancePage(m, player, if (player.isSample) { _, then -> then() } else prove)
                         Page.PLAYER -> ThisPlayer(m, player, scan, withBluetooth)
                     }
                 }
@@ -213,7 +214,7 @@ private fun App(m: ParentModel, scan: () -> Unit, withBluetooth: (() -> Unit) ->
 }
 
 @Composable
-private fun Welcome(scan: () -> Unit) {
+private fun Welcome(m: ParentModel, scan: () -> Unit) {
     Label("Eviandale Studios")
     Text("Mustache OS Parent Controls", Modifier.padding(top = 4.dp, bottom = 14.dp), style = MaterialTheme.typography.displaySmall)
     DoubleRule()
@@ -221,15 +222,27 @@ private fun Welcome(scan: () -> Unit) {
     Section("Connect a player") {
         Line("1. On the player, open Maintenance", "Tap the top right corner 5 times fast, then enter your PIN.")
         Line("2. Tap Parent phone", "A code appears on its screen.")
-        Line("3. Scan it with this phone", "Use the same Wi-Fi if you can. Bluetooth works too.")
+        Line("3. Scan it with this phone", if (BluetoothPhone.POSSIBLE) "Use the same Wi-Fi if you can. Bluetooth works too." else "Use the same Wi-Fi as the player.")
     }
     MainButton("Scan the code", Modifier.padding(top = 20.dp).fillMaxWidth(), onClick = scan)
+    QuietButton("Try a sample player", Modifier.padding(top = 10.dp).fillMaxWidth()) { m.trySample() }
     Small("Your phone talks straight to the player. There is no account, and nothing is sent to us or anyone else.", Modifier.padding(top = 16.dp))
+    PrivacyLink()
+}
+
+/** Google Play wants the privacy policy in the app too, not only in the store. */
+@Composable
+private fun PrivacyLink() {
+    val browser = LocalUriHandler.current
+    // A phone without a browser can't open it; the lines above it say the same in short.
+    TextButton({ runCatching { browser.openUri("https://eviandalestudios.com/mustacheosparentcontrols/privacy") } },
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Privacy policy", color = LakeText) }
 }
 
 @Composable
 private fun ReachNote(m: ParentModel, p: Player) {
     val text = when {
+        p.isSample -> "This is a sample player, to look around. Nothing here changes a real one."
         m.reach == Reach.REMOVED -> "The player no longer knows this phone. Scan its code again, or remove it here under This player."
         m.reach == Reach.AWAY && p.waiting != null ->
             "The player is asleep or out of reach. Your changes are kept here and sent the next time this app reaches it."
@@ -285,7 +298,7 @@ private fun Home(m: ParentModel, p: Player, scan: () -> Unit, go: (Page) -> Unit
     }
     Section("More") {
         Line("Activity", "What was used, and when", { go(Page.ACTIVITY) }) { Arrow() }
-        Line("Maintenance", "Update, restart, Wi-Fi, installing apps", { go(Page.MAINTENANCE) }) { Arrow() }
+        Line("Maintenance", "Restart, Wi-Fi, PIN, installing apps", { go(Page.MAINTENANCE) }) { Arrow() }
         Line("This player", "Name, volume limit, version, remove", { go(Page.PLAYER) }) { Arrow() }
         Line("Add another player", onClick = scan) { Arrow() }
     }
@@ -474,7 +487,8 @@ private fun ThisPlayer(m: ParentModel, p: Player, scan: () -> Unit, withBluetoot
     val loudest = p.status?.volumeLimit
     if (loudest != null) Line("Volume limit", if (loudest >= 100) "No limit" else "Up to $loudest%", { loudness = true }) { Text("Change", color = LakeText) }
     val bt = p.rules.bluetooth
-    Line("Bluetooth", when {
+    if (bt || BluetoothPhone.POSSIBLE) Line("Bluetooth", when {
+        !BluetoothPhone.POSSIBLE -> "On for another phone. This one needs Android 12 or newer for it, so it uses Wi-Fi."
         bt && !m.bluetoothAllowed -> "On, but this phone may not use it. Turn it off and on again to allow it."
         bt && p.status?.bluetoothProblem != null -> p.status.bluetoothProblem
         else -> "Reach the player from close by when there's no Wi-Fi. Uses a little of its battery."
@@ -486,6 +500,7 @@ private fun ThisPlayer(m: ParentModel, p: Player, scan: () -> Unit, withBluetoot
     if (m.reach == Reach.REMOVED) MainButton("Scan the code again", Modifier.padding(top = 20.dp).fillMaxWidth(), onClick = scan)
     QuietButton("Remove this player", Modifier.padding(top = 20.dp).fillMaxWidth()) { removing = true }
     Small("Mustache OS Parent Controls ${BuildConfig.VERSION_NAME}, by Eviandale Studios. Everything stays on this phone and the player.", Modifier.padding(top = 20.dp))
+    PrivacyLink()
     if (renaming) {
         var name by remember { mutableStateOf(p.name) }
         AlertDialog({ renaming = false }, { TextButton({ m.rename(name); renaming = false }) { Text("Save", color = LakeText) } },

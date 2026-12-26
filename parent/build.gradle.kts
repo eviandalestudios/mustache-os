@@ -13,8 +13,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Every upload to Google Play needs a higher code.
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
     }
     // Google Play gets a bundle signed with the studio's upload key, named only by environment
     // variables. Without them the release build is unsigned.

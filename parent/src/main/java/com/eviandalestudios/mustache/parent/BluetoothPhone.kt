@@ -36,7 +36,7 @@ class BluetoothPhone(private val ctx: Context) {
     /** Where each player answered last. Its address changes now and then, so this is only a first guess. */
     private val known = mutableMapOf<String, BluetoothDevice>()
 
-    fun allowed() = PERMISSIONS.all { ctx.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+    fun allowed() = POSSIBLE && PERMISSIONS.all { ctx.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
     fun call(p: Pairing, request: Request): Reply? {
         val adapter = manager?.adapter
@@ -122,9 +122,8 @@ class BluetoothPhone(private val ctx: Context) {
 
     companion object {
         private const val SCAN_MS = 7_000L
-        /** Android 11 and older count a Bluetooth scan as location. */
-        val PERMISSIONS = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-            listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-        else listOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        /** Android 11 and older count a Bluetooth scan as location, which this app doesn't ask for. They use Wi-Fi. */
+        val POSSIBLE = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val PERMISSIONS = listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
     }
 }

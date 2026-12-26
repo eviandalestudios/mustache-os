@@ -57,17 +57,28 @@ class ParentModel(app: Application) : AndroidViewModel(app) {
                 // Scanning the same player again replaces the old pairing.
                 val old = players.find { it.pairing.player == p.player }
                 val new = Player(where, old?.name ?: p.name, status, System.currentTimeMillis())
-                keep(players.filter { it.pairing.player != p.player } + new)
+                keep(players.filter { it.pairing.player != p.player && !it.isSample } + new)
                 selected = p.id; reach = Reach.OK
             } catch (e: CancellationException) {
                 throw e
             } catch (_: NotPairedException) {
                 message = "That code has expired. Scan the one on the player's screen now."
             } catch (_: Exception) {
-                if (!bluetooth) bluetoothOffer = code
+                if (!BluetoothPhone.POSSIBLE) message = "Couldn't reach the player. Check that this phone is on the same Wi-Fi, then scan again."
+                else if (!bluetooth) bluetoothOffer = code
                 else message = "Couldn't reach the player. Check that this phone is on the same Wi-Fi, or close to the player with Bluetooth on, then scan again."
             }
         }
+    }
+
+    /** A pretend player to look around with. Nothing it does reaches a real one. */
+    fun trySample() {
+        val sample = SamplePlayer(phoneName())
+        link.sample = sample
+        val status = (sample.answer(Request.GetStatus) as Reply.Status).status
+        val p = SamplePlayer.PAIRING
+        keep(players.filter { !it.isSample } + Player(p, p.name, status, System.currentTimeMillis()))
+        selected = p.id; reach = Reach.OK; log = null; wifi = null
     }
 
     /** Changes the rules here at once and on the player as soon as it answers. */

@@ -44,18 +44,25 @@ class Store(ctx: Context) {
     fun load(): List<Player> =
         sp.getString("players", null)?.let { runCatching { LinkJson.decodeFromString(list, it) }.getOrNull() } ?: emptyList()
 
-    fun save(players: List<Player>) = sp.edit().putString("players", LinkJson.encodeToString(list, players)).apply()
+    fun save(players: List<Player>) =
+        sp.edit().putString("players", LinkJson.encodeToString(list, players.filter { !it.isSample })).apply()
 }
 
 /** Finds a player on the Wi-Fi, or over Bluetooth if the parent turned that on, and asks it something. */
 class PlayerLink(private val ctx: Context) {
     val bluetooth = BluetoothPhone(ctx)
     private var bluetoothAt = NEVER
+    /** The pretend player, once somebody looks at it. */
+    var sample: SamplePlayer? = null
     /** The last call went over Bluetooth. */
     val isBluetooth get() = bluetoothAt != NEVER
 
     /** The reply, and the pairing with the address that worked first in line. */
     suspend fun call(p: Pairing, request: Request, useBluetooth: Boolean): Pair<Reply, Pairing> = withContext(Dispatchers.IO) {
+        if (p.id == SamplePlayer.PAIRING.id) {
+            bluetoothAt = NEVER
+            return@withContext (sample ?: throw IOException("no sample")).answer(request) to p
+        }
         // Away from the Wi-Fi, don't wait for it to fail before every single call.
         val lately = SystemClock.elapsedRealtime() - bluetoothAt < 60_000
         if (useBluetooth && lately) overBluetooth(p, request)?.let { return@withContext it }

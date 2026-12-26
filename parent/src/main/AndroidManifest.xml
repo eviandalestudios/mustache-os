@@ -10,14 +10,10 @@
     <!-- Asks for this phone's own screen lock before something that opens the player up. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
-    <!-- Only if the parent turns on Bluetooth. Android 11 and older ask for location to scan. -->
+    <!-- Only if the parent turns on Bluetooth. Not on Android 11 and older, which would ask for location to scan. -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
-    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <!-- allowBackup off: the pairing key must not leave this phone. -->
     <application
