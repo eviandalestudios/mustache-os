@@ -95,6 +95,9 @@ object SettingsAccess {
         return until != 0L && SystemClock.elapsedRealtime() < until
     }
 
+    fun remainingMs(ctx: Context): Long =
+        if (isWindowOpen(ctx)) Prefs(ctx).maintenanceUntil - SystemClock.elapsedRealtime() else 0L
+
     private fun alarms(ctx: Context) = ctx.getSystemService(AlarmManager::class.java)
 
     private fun relockIntent(ctx: Context): PendingIntent = PendingIntent.getBroadcast(

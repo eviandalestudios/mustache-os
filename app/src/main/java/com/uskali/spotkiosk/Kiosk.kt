@@ -380,6 +380,7 @@ object Kiosk {
     private val SELF_PERMISSIONS = listOf(
         Manifest.permission.ACCESS_FINE_LOCATION,
         Manifest.permission.ACCESS_COARSE_LOCATION,
+        "android.permission.ACCESS_BACKGROUND_LOCATION", // lists networks for the parent phone with no page open
         "android.permission.BLUETOOTH_SCAN",
         "android.permission.BLUETOOTH_CONNECT",
         "android.permission.BLUETOOTH_ADVERTISE", // the parent phone over Bluetooth
@@ -449,13 +450,13 @@ object Kiosk {
     fun userSetupComplete(ctx: Context): Boolean =
         android.provider.Settings.Secure.getInt(ctx.contentResolver, "user_setup_complete", 1) == 1
 
-    fun launchHome(ctx: Context) {
+    fun launchHome(ctx: Context, locked: Boolean = true) {
         // The same way the Home button starts it. Named directly, Android would open a second copy
         // in a task of its own, and unlocking one copy leaves the player locked by the other.
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
             .setPackage(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching {
-            if (isOwner(ctx) && !setupActive(ctx))
+            if (locked && isOwner(ctx) && !setupActive(ctx))
                 ctx.startActivity(intent, ActivityOptions.makeBasic().setLockTaskEnabled(true).toBundle())
             else ctx.startActivity(intent)
         }.onFailure { Log.w(AdminReceiver.TAG, "launchHome: ${it.message}") }

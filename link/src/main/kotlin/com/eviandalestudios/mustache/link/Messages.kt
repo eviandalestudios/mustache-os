@@ -47,6 +47,32 @@ sealed interface Request {
     /** Put the player's clock in this time zone ("America/Chicago"). Only for players that send [PlayerStatus.zone]. */
     @Serializable @SerialName("zone") data class SetTimeZone(val zone: String) : Request
     @Serializable @SerialName("log") data object GetLog : Request
+
+    // Maintenance from the phone. Only for players that send [PlayerStatus.maintenance].
+    // Each says how it should be, not "the other way round": the phone may have to send it twice.
+
+    /** Out of the lock for 10 minutes, or locked again now. */
+    @Serializable @SerialName("unlock") data class Unlock(val on: Boolean) : Request
+    /** Installing from the Play Store, which opens on the player. Ends by itself after 30 minutes. */
+    @Serializable @SerialName("installs") data class AllowInstalls(val on: Boolean) : Request
+    /** Whether a PC may connect. On also unlocks, or Android's own question can't show. */
+    @Serializable @SerialName("pc") data class AllowPc(val on: Boolean) : Request
+    @Serializable @SerialName("restart") data object Restart : Request
+    @Serializable @SerialName("update-check") data object CheckUpdate : Request
+    /** Installs [version], which the player found ([UpdateStep.READY]). */
+    @Serializable @SerialName("update") data class InstallUpdate(val version: String) : Request
+    @Serializable @SerialName("look") data class SetLook(val light: Boolean) : Request
+    /** Home opens the main app straight away instead of showing the home screen. */
+    @Serializable @SerialName("straight") data class SetOpenStraight(val on: Boolean) : Request
+    @Serializable @SerialName("main-app") data class SetMainApp(val pkg: String) : Request
+    @Serializable @SerialName("find") data class SetFindMyPlayer(val on: Boolean) : Request
+    /** A new 6-digit PIN for Maintenance. */
+    @Serializable @SerialName("pin") data class SetPin(val pin: String) : Request
+    /** The networks around the player. Turns its Wi-Fi on. Answered with [Reply.Wifi]. */
+    @Serializable @SerialName("wifi") data object GetWifi : Request
+    /** [password] null = open, or a network the player already knows. */
+    @Serializable @SerialName("wifi-join") data class JoinWifi(val ssid: String, val security: String, val password: String? = null) : Request
+
     /** This phone lets go of the player. */
     @Serializable @SerialName("unpair") data object Unpair : Request
 }
@@ -56,6 +82,9 @@ sealed interface Reply {
     @Serializable @SerialName("status") data class Status(val status: PlayerStatus) : Reply
     @Serializable @SerialName("conflict") data class Conflict(val status: PlayerStatus) : Reply
     @Serializable @SerialName("log") data class Log(val events: List<LogEvent>) : Reply
+    @Serializable @SerialName("wifi") data class Wifi(val networks: List<WifiNetwork>) : Reply
+    /** Not done, and why, in words for the parent. Only for Maintenance: older phones don't know it. */
+    @Serializable @SerialName("refused") data class Refused(val message: String, val status: PlayerStatus) : Reply
     @Serializable @SerialName("done") data object Done : Reply
     @Serializable @SerialName("error") data class Error(val message: String) : Reply
 }
@@ -82,7 +111,56 @@ data class PlayerStatus(
     val volumeLimit: Int? = null,
     /** The time zone of the player's clock, which bedtime and the daily limit go by. null = too old to say. */
     val zone: String? = null,
+    /** What Maintenance shows. null = this player can't be maintained from a phone yet. */
+    val maintenance: Maintenance? = null,
 )
+
+@Serializable
+data class Maintenance(
+    val android: String,
+    /** The app behind the big button. */
+    val mainApp: String,
+    val openStraight: Boolean = false,
+    val light: Boolean = false,
+    val findMyPlayer: Boolean = false,
+    /** A PC can connect. */
+    val pc: Boolean = false,
+    /** Minutes that installing stays on; 0 = off. */
+    val installMin: Int = 0,
+    /** Minutes that the player stays unlocked; 0 = locked. */
+    val unlockMin: Int = 0,
+    val wifiConnected: Boolean = false,
+    /** The network, if Android tells: it often keeps the name to itself while location is off. */
+    val wifi: String? = null,
+    /** The network it is trying to join right now. */
+    val joining: String? = null,
+    val wifiProblem: String? = null,
+    val update: UpdateStep = UpdateStep.IDLE,
+    /** The newer version, once found. */
+    val updateVersion: String? = null,
+    val updatePercent: Int = 0,
+    val updateProblem: String? = null,
+)
+
+@Serializable
+enum class UpdateStep { IDLE, CHECKING, LATEST, READY, DOWNLOADING, INSTALLING, FAILED }
+
+@Serializable
+data class WifiNetwork(
+    val ssid: String,
+    /** [OPEN], "wep", "psk", "sae", or [WORK]. */
+    val security: String,
+    /** 1 to 4. */
+    val bars: Int,
+    val saved: Boolean = false,
+    val current: Boolean = false,
+) {
+    companion object {
+        const val OPEN = "open"
+        /** A work or school sign-in: only from Android's own settings. */
+        const val WORK = "eap"
+    }
+}
 
 @Serializable
 data class AppInfo(
@@ -94,7 +172,10 @@ data class AppInfo(
 )
 
 @Serializable
-data class LogEvent(val at: Long, val kind: Kind, val app: String? = null, val seconds: Long = 0, val by: String? = null) {
+data class LogEvent(val at: Long, val kind: Kind, val app: String? = null, val seconds: Long = 0, val by: String? = null,
+    /** For [Kind.MAINTENANCE] done from a phone: which part of it. */
+    val what: String? = null,
+) {
     @Serializable
     enum class Kind { USED, BLOCKED, RULES_CHANGED, TIME_GIVEN, MAINTENANCE, WRONG_PIN, PHONE_ADDED, PHONE_REMOVED, STARTED }
 }

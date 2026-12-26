@@ -15,6 +15,7 @@ import com.eviandalestudios.mustache.link.PlayerStatus
 import com.eviandalestudios.mustache.link.Reply
 import com.eviandalestudios.mustache.link.Request
 import com.eviandalestudios.mustache.link.Rules
+import com.eviandalestudios.mustache.link.WifiNetwork
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -38,9 +39,12 @@ class ParentModel(app: Application) : AndroidViewModel(app) {
     val bluetoothAllowed get() = link.bluetooth.allowed()
     var overBluetooth by mutableStateOf(false); private set
 
+    /** The networks around the player, once it has looked. */
+    var wifi by mutableStateOf<List<WifiNetwork>?>(null); private set
+
     val player: Player? get() = players.find { it.pairing.id == selected }
 
-    fun select(id: String) { selected = id; reach = Reach.LOOKING; log = null; refresh() }
+    fun select(id: String) { selected = id; reach = Reach.LOOKING; log = null; wifi = null; refresh() }
 
     fun pair(code: String, bluetooth: Boolean = false) {
         val p = Pairing.decode(code)
@@ -91,6 +95,32 @@ class ParentModel(app: Application) : AndroidViewModel(app) {
         message = "Couldn't reach the player, so its clock didn't change. Wake it up and try again."
     }
 
+    /** Something from Maintenance. Never kept for later: unlocking should happen now or not at all. */
+    fun maintain(request: Request, done: String? = null) = ask(request, { done?.let { message = it } }) {
+        message = "Couldn't reach the player, so nothing changed. Wake it up and try again."
+    }
+
+    fun lookForWifi() {
+        val p = player ?: return
+        wifi = null
+        viewModelScope.launch {
+            oneAtATime.withLock {
+                try {
+                    // Wi-Fi that was off needs more time to find something than the player may take for one answer.
+                    var reply = link.call(p.pairing, Request.GetWifi, p.rules.bluetooth).first
+                    var more = 2
+                    while (more-- > 0 && (reply as? Reply.Wifi)?.networks?.isEmpty() == true)
+                        reply = link.call(p.pairing, Request.GetWifi, p.rules.bluetooth).first
+                    if (selected != p.pairing.id) return@withLock
+                    if (reply is Reply.Refused) message = reply.message
+                    wifi = (reply as? Reply.Wifi)?.networks ?: emptyList()
+                } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                    if (selected == p.pairing.id) { wifi = emptyList(); message = "Couldn't reach the player. Wake it up and try again." }
+                }
+            }
+        }
+    }
+
     /** Sends waiting changes, or just asks how things are. */
     fun refresh() = ask(null) {}
 
@@ -123,7 +153,7 @@ class ParentModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun ask(request: Request?, onAway: () -> Unit) {
+    private fun ask(request: Request?, onDone: () -> Unit = {}, onAway: () -> Unit) {
         val id = selected ?: return
         viewModelScope.launch {
             oneAtATime.withLock {
@@ -133,7 +163,11 @@ class ParentModel(app: Application) : AndroidViewModel(app) {
                 try {
                     // Waiting changes always go first, so extra time lands on the newest rules.
                     p.waiting?.let { take(id, it, link.call(p.pairing, Request.SetRules(it), bt)) }
-                    if (request != null || p.waiting == null) take(id, null, link.call(p.pairing, request ?: Request.GetStatus, bt))
+                    if (request != null || p.waiting == null) {
+                        val answer = link.call(p.pairing, request ?: Request.GetStatus, bt)
+                        take(id, null, answer)
+                        if (answer.first is Reply.Status) onDone()
+                    }
                     if (selected == id) { reach = Reach.OK; overBluetooth = link.isBluetooth }
                 } catch (e: CancellationException) {
                     throw e
@@ -154,6 +188,7 @@ class ParentModel(app: Application) : AndroidViewModel(app) {
                 message = "The rules were changed on another phone. This is what the player has now."
                 reply.status
             }
+            is Reply.Refused -> { message = reply.message; reply.status }
             is Reply.Error -> throw NotPairedException()
             else -> return
         }

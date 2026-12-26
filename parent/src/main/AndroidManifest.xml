@@ -7,6 +7,9 @@
     <!-- Only to scan the code on the player. The pictures aren't kept. -->
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- Asks for this phone's own screen lock before something that opens the player up. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
     <!-- Only if the parent turns on Bluetooth. Android 11 and older ask for location to scan. -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />

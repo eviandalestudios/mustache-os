@@ -86,6 +86,19 @@ class ChannelTest {
         }
     }
 
+    /** Phone and player are updated at different times. */
+    @Test fun `a side that knows less still understands`() {
+        val status = PlayerStatus("G7", "0.6.0", 50, false, Rules(), emptyList(), now = 1, maintenance = Maintenance("9", "music"))
+        val text = LinkJson.encodeToString(PlayerStatus.serializer(), status)
+        // A later player with one more update step, and one more thing to say.
+        val later = text.replace("\"IDLE\"", "\"PAUSED\"").replace("\"android\"", "\"new\":1,\"android\"")
+        assertEquals(status, LinkJson.decodeFromString(PlayerStatus.serializer(), later))
+        // A player from before Maintenance.
+        val old = LinkJson.encodeToString(PlayerStatus.serializer(), status.copy(maintenance = null))
+        assertTrue("maintenance" !in old)
+        assertNull(LinkJson.decodeFromString(PlayerStatus.serializer(), old).maintenance)
+    }
+
     @Test fun `hkdf matches RFC 5869 test 1`() {
         assertArrayEquals(
             unhex("3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf"),
