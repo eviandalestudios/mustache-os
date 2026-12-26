@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test test/provision.test.mjs test/apk-cert.test.mjs",
+    "test": "node --test test/provision.test.mjs test/host.test.mjs test/apk-cert.test.mjs",
     "serve": "node serve.mjs"
   },
   "dependencies": {

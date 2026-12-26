@@ -70,7 +70,7 @@
   const device = {
     serialNumber: "FAKE123", productName: "SM-T220", manufacturerName: "samsung", vendorId: 0x04e8, productId: 0x6860,
     opened: false, configuration: config, configurations: [config],
-    async open() { this.opened = true; }, async close() { this.opened = false; },
+    async open() { if (F.refuseOpen) throw new DOMException("Access denied.", "SecurityError"); this.opened = true; }, async close() { this.opened = false; },
     async clearHalt() {}, async selectConfiguration() {}, async claimInterface() { iface.claimed = true; }, async releaseInterface() {}, async selectAlternateInterface() {}, async reset() {},
     async transferOut(ep, data) { try { return await this._out(ep, data); } catch (e) { F.err = String(e.stack); throw e; } },
     async _out(ep, data) {
@@ -86,7 +86,7 @@
       return { status: "ok", data: new DataView(chunk.buffer, chunk.byteOffset, chunk.byteLength) };
     },
   };
-  const usb = { requestDevice: async () => device, getDevices: async () => [device], addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; } };
+  const usb = { requestDevice: async () => { if (F.noDevice) throw new DOMException("No device selected.", "NotFoundError"); return device; }, getDevices: async () => [device], addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; } };
   window.USBConnectionEvent = class extends Event { constructor(t, i) { super(t); this.device = i.device; } };
   Object.defineProperty(Navigator.prototype, "usb", { get: () => usb, configurable: true });
 })();
