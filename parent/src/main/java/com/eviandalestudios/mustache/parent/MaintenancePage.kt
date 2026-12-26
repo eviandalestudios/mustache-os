@@ -27,9 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.eviandalestudios.mustache.link.Maintenance
 import com.eviandalestudios.mustache.link.Request
-import com.eviandalestudios.mustache.link.UpdateStep
 import com.eviandalestudios.mustache.link.WifiNetwork
 
 /** Asks for this phone's fingerprint or PIN, with the reason, and goes on if it was right. */
@@ -53,13 +51,8 @@ fun MaintenancePage(m: ParentModel, p: Player, prove: Prove) {
     if (here) Small("These happen on the player right away.", Modifier.padding(top = 16.dp))
 
     Section("Mustache OS") {
-        val ready = x.updateVersion
-        Line("Version ${s.version}", updateText(x)) {
-            if (x.update == UpdateStep.READY && ready != null)
-                Action("Install $ready", here) { m.maintain(Request.InstallUpdate(ready)) }
-            else if (x.update !in listOf(UpdateStep.CHECKING, UpdateStep.DOWNLOADING, UpdateStep.INSTALLING))
-                Action("Check for an update", here) { m.maintain(Request.CheckUpdate) }
-        }
+        // Not from here: Google Play doesn't let an app like this one install apps from outside the store.
+        Line("Version ${s.version}", "To update it, open Maintenance on the player.")
         Line("Restart the player", "Takes about a minute. Music stops.") { Action("Restart", here) { ask = Ask.RESTART } }
     }
     Section("Open it up") {
@@ -126,16 +119,6 @@ fun MaintenancePage(m: ParentModel, p: Player, prove: Prove) {
     }
 }
 
-private fun updateText(x: Maintenance) = when (x.update) {
-    UpdateStep.IDLE -> "Updates come over the player's Wi-Fi."
-    UpdateStep.CHECKING -> "Checking..."
-    UpdateStep.LATEST -> "This is the latest version."
-    UpdateStep.READY -> "Version ${x.updateVersion} is ready. The PIN, rules and apps stay as they are."
-    UpdateStep.DOWNLOADING -> "Downloading: ${x.updatePercent}%"
-    UpdateStep.INSTALLING -> "Installing. The player is back in a minute."
-    UpdateStep.FAILED -> x.updateProblem ?: "The update didn't work."
-}
-
 @Composable
 private fun Action(text: String, enabled: Boolean, onClick: () -> Unit) =
     TextButton(onClick, enabled = enabled) { Text(text, color = if (enabled) LakeText else InkSoft) }
@@ -169,7 +152,7 @@ private fun WifiDialog(m: ParentModel, close: () -> Unit, pick: (WifiNetwork) ->
                         } + ". Signal ${n.bars} of 4")
                     }
                 }
-                if (!m.overBluetooth) Small("If the player moves to a Wi-Fi this phone isn't on, only Bluetooth reaches it. Turn that on first, under This player.",
+                if (!m.overBluetooth && BluetoothPhone.POSSIBLE) Small("If the player moves to a Wi-Fi this phone isn't on, only Bluetooth reaches it. Turn that on first, under This player.",
                     Modifier.padding(top = 10.dp))
             }
         },

@@ -84,6 +84,7 @@ def until(what, check, timeout=40):
             return
         time.sleep(0.5)
     shot(PLAYER, "failed"); shot(PHONE, "failed")
+    print("on the phone:", [(said(n), n.get("bounds"), n.get("checked")) for n in nodes(PHONE) if said(n)])
     print([l.strip() for l in sh(PLAYER, "dumpsys", "audio").splitlines() if "state:" in l][:30])
     print(sh(PLAYER, "dumpsys", "package", MUSIC)[-1500:])
     raise AssertionError("never happened: " + what)
@@ -190,6 +191,26 @@ print("ok: nothing extra runs without a parent phone")
 awake(PHONE); sh(PHONE, "wm", "dismiss-keyguard")
 sh(PHONE, "am", "start", "-n", f"{PARENT}/com.eviandalestudios.mustache.parent.MainActivity")
 find(PHONE, "Scan the code", timeout=90); shot(PHONE, "1-welcome")
+find(PHONE, "^Privacy policy$", scroll=True)
+asked = sh(PHONE, "dumpsys", "package", PARENT)
+assert "ACCESS_FINE_LOCATION" not in asked, "the phone app asks for location"
+
+# ---- The sample player: every page works without a real one (Google's reviewers have none) ----
+tap(PHONE, "^Try a sample player$", scroll=True); find(PHONE, "This is a sample player"); time.sleep(1); shot(PHONE, "sample-1-home")
+tap(PHONE, "^Pause the player now$"); find(PHONE, "^Paused$"); tap(PHONE, "^Let it play again$"); find(PHONE, "^Pause the player now$")
+tap(PHONE, "^30 min$", scroll=True); find(PHONE, "No limits or bedtime until"); tap(PHONE, "^End extra time$"); find(PHONE, "^30 min$")
+tap(PHONE, "^Apps$", scroll=True); time.sleep(1); shot(PHONE, "sample-2-apps")
+tap(PHONE, "^Allow Calculator$", scroll=True); to_home(); find(PHONE, "^4 of 6 allowed$", scroll=True)
+tap(PHONE, "^Time limits and bedtime$", scroll=True); find(PHONE, "Nothing plays from", scroll=True); time.sleep(1); shot(PHONE, "sample-3-time"); to_home()
+tap(PHONE, "^Activity$", scroll=True); find(PHONE, "Rules changed from", scroll=True)
+sh(PHONE, "input", "swipe", "300", "500", "300", "1500", "200"); time.sleep(1); shot(PHONE, "sample-4-activity"); to_home()
+tap(PHONE, "^Maintenance$", scroll=True); time.sleep(1); shot(PHONE, "sample-5-maintenance")
+tap(PHONE, "^Unlock the player$", last=True); find(PHONE, "Unlocked for 10 more min")
+tap(PHONE, "^Networks$", scroll=True); find(PHONE, "Grandma's house"); time.sleep(1); shot(PHONE, "sample-6-wifi"); tap(PHONE, "^Cancel$"); to_home()
+tap(PHONE, "^This player$", scroll=True); find(PHONE, "^Up to 70%$", scroll=True); shot(PHONE, "sample-7-player")
+find(PHONE, "^Privacy policy$", scroll=True)
+tap(PHONE, "^Remove this player$", scroll=True); tap(PHONE, "^Remove$"); find(PHONE, "Scan the code")
+print("ok: the sample player works on every page, and goes away")
 sh(PHONE, "pm", "grant", PARENT, "android.permission.CAMERA")
 tap(PHONE, "Scan the code"); find(PHONE, "Point the camera"); shot(PHONE, "1-scanner"); print("ok: the scanner opens")
 sh(PHONE, "input", "keyevent", "BACK"); find(PHONE, "Scan the code")
@@ -349,8 +370,8 @@ to_home()
 awake(PLAYER); sh(PLAYER, "input", "keyevent", "HOME"); find(PLAYER, rid="status")
 until("the player is locked", locked)
 tap(PHONE, "^Maintenance$", scroll=True); time.sleep(1); shot(PHONE, "18-maintenance")
-tap(PHONE, "^Check for an update$")
-find(PHONE, "This is the latest version|Couldn't check|is ready"); print("ok: the phone starts a check for updates")
+find(PHONE, "To update it, open Maintenance on the player")
+assert not any("Check for an update" in said(n) for n in nodes(PHONE)), "Google Play doesn't let the phone app update the player"
 # A phone without a screen lock can't open the player up.
 tap(PHONE, "^Unlock the player$", scroll=True, last=True)
 find(PHONE, "Give this phone a screen lock first"); time.sleep(2)
@@ -388,7 +409,9 @@ def player_color():
     b, g, r = cv2.imread(shot(PLAYER, "23-look"))[700, 5]
     return int(r) + int(g) + int(b)
 dark = player_color()
-tap(PHONE, "^Light look$", scroll=True, last=True)
+# The title comes on screen before its switch does, and only the switch can be tapped: bring the whole row up.
+find(PHONE, "^Light look$", scroll=True); sh(PHONE, "input", "swipe", "300", "900", "300", "700", "300"); time.sleep(1)
+tap(PHONE, "^Light look$", last=True)
 until("the phone makes the player light", lambda: player_color() > dark + 300)
 shot(PHONE, "23-home-screen"); find(PHONE, "^Light look$"); time.sleep(3); tap(PHONE, "^Light look$", last=True)
 until("and dark again", lambda: player_color() == dark)
@@ -409,7 +432,11 @@ if BLUETOOTH:
     until("and play again", lambda: not suspended(MUSIC), 60)
     tap(PHONE, "^Maintenance$", scroll=True); tap(PHONE, "^Networks$", scroll=True)
     # The player's Wi-Fi was switched off above; asking for its networks turns it on.
-    find(PHONE, "^AndroidWifi$", timeout=60); shot(PHONE, "25-wifi-over-bluetooth"); time.sleep(3)
+    # A slow computer can need longer than the player waits; then the page says so, and a grown-up taps Look again.
+    for _ in range(4):
+        if said(find(PHONE, "^(AndroidWifi|The player sees no networks.)$", timeout=60)) == "AndroidWifi": break
+        print("no networks yet, looking again", flush=True); tap(PHONE, "^Look again$"); time.sleep(3)
+    find(PHONE, "^AndroidWifi$"); shot(PHONE, "25-wifi-over-bluetooth"); time.sleep(3)
     joined = lambda: bool(re.search(r"inet ", sh(PLAYER, "ip", "-4", "addr", "show", "wlan0")))
     if any("Saved" in said(n) or "Open" in said(n) for n in nodes(PHONE)): tap(PHONE, "^AndroidWifi$")
     else: tap(PHONE, "^Cancel$")
