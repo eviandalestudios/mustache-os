@@ -9,6 +9,19 @@ and Android phones (with a USB-C cable to the player). Firefox and Safari do not
 Windows (2026-12-22). The setup steps are also tested against a fake player (`npm test`) and the page
 runs end to end against a simulated tablet (`node test/e2e/run.mjs`, needs Playwright).
 
+## From a phone
+
+Open the page in Chrome on an Android phone and cable the phone to the player. The page notices the
+phone and shows its own steps. **Not yet tried on two real devices.** What to know:
+
+- The phone must be the USB host. A USB-C OTG adapter in the phone settles that. With a plain C-to-C
+  cable the two negotiate, and "USB controlled by" in the phone's USB settings can swap them.
+- Android asks on the phone whether the browser may use the player, before the player asks its own
+  "Allow USB debugging?".
+- **Test the cable first** connects and reads the player's state, and changes nothing on it. It is safe
+  on a player that is already set up (turn on "Allow PC connection" in Maintenance first).
+- iPhones and iPads have no WebUSB in any browser.
+
 ## Try it on your computer
 
 Needs [Node.js](https://nodejs.org) 20 or newer.

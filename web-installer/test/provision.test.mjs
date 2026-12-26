@@ -1,7 +1,7 @@
 // npm test   Runs the provisioning steps against a fake player.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ADMIN, PKG, SetupError, countAccounts, countUsers, parseOwners, provision } from "../src/provision.js";
+import { ADMIN, PKG, SetupError, countAccounts, countUsers, inspect, parseOwners, provision } from "../src/provision.js";
 
 const quiet = { step() {}, ok() {}, warn() {}, progress() {} };
 const OWNED = `  Device Owner: \n    admin=ComponentInfo{${PKG}/${PKG}.AdminReceiver}\n`;
@@ -46,6 +46,16 @@ test("fresh player: installs, sets owner, sets home", async () => {
     assert.ok(p.calls.includes(`cmd package set-home-activity ${PKG}/.KioskActivity`));
     assert.ok(!p.calls.some((c) => c.startsWith("wm overscan")), "no overscan on Android 11+");
     assert.ok(p.calls.indexOf("pm install -r -t /data/local/tmp/mustacheos.apk") < p.calls.indexOf(`dpm set-device-owner ${ADMIN}`));
+});
+
+test("inspect only looks: nothing copied, installed or changed", async () => {
+    for (const over of [{}, { owner: OWNED, accounts: 2 }]) {
+        const p = fakePlayer(over);
+        const r = await inspect(p, quiet);
+        assert.equal(r.alreadyOwner, Boolean(over.owner));
+        assert.equal(p.pushed, 0);
+        assert.ok(p.calls.every((c) => /^(getprop|dumpsys (device_policy|account)$|pm list users$)/.test(c)), p.calls.join("; "));
+    }
 });
 
 test("Android 9 player gets the nav bar pushed off-screen", async () => {
